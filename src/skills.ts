@@ -10,12 +10,22 @@
 
 import { readFileSync } from 'node:fs';
 
+/**
+ * Where these skills come from.
+ *
+ * `dsh-skill` validates an entry when its body is first loaded and rejects the
+ * whole skill with `loaded skill "<name>" source must be a string` when the
+ * field is missing, so it has to be present at registration time.
+ */
+const SKILL_SOURCE = 'plugin';
+
 /** One bundled skill. */
 export interface BundledSkill {
   readonly name: string;
   readonly description: string;
   readonly whenToUse: string;
   readonly content: string;
+  readonly source: string;
 }
 
 interface SkillSource {
@@ -103,6 +113,7 @@ export function loadSkills(): BundledSkill[] {
     name: source.name,
     description: source.description,
     whenToUse: source.whenToUse,
-    content: readBody(source)
+    content: readBody(source),
+    source: SKILL_SOURCE
   }));
 }
