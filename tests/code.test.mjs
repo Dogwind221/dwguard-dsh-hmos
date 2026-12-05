@@ -3,7 +3,7 @@
 // The process/timer seam is injected so no test spawns a real `deveco`.
 import assert from 'node:assert/strict';
 import EventEmitter from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
@@ -318,4 +318,24 @@ test('run refuses without a Goal brief, without a project dir, or with a missing
   const noBinary = await missingBinary.tool.execute({ action: 'run' }, exec(cwd));
   assert.equal(noBinary.ok, false);
   assert.match(noBinary.summary, /devecoCodePath 不存在/);
+});
+
+// The DevEco Code CLI is a bun binary that writes nothing to a pipe (deveco
+// 0.2.5 on Windows: `stdio: 'pipe'` yields 0 bytes while a file descriptor
+// works). The executor captures the child into a temp file and tails it, so the
+// tail is the only thing standing between a job and an empty events.jsonl.
+test('createFileTail re-emits bytes appended to the capture file', async () => {
+  const { createFileTail } = await import('../lib/tools/code.js');
+  const dir = await workspace();
+  const file = join(dir, 'raw.jsonl');
+  await writeFile(file, '');
+  const tail = createFileTail(file, 20);
+  const chunks = [];
+  tail.stream.on('data', (chunk) => chunks.push(String(chunk)));
+  await appendFile(file, '{"type":"step_start"}\n');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await appendFile(file, '{"type":"step_finish"}\n');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  tail.stop();
+  assert.equal(chunks.join(''), '{"type":"step_start"}\n{"type":"step_finish"}\n');
 });

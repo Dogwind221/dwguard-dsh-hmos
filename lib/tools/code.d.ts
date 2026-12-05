@@ -8,6 +8,7 @@
  *
  * @module dwguard-dsh-hmos/tools/code
  */
+import { EventEmitter } from 'node:events';
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
 import type { Options } from '../config.js';
 import type { PluginContext } from '../context.js';
@@ -66,6 +67,19 @@ export interface CodeEvent {
     readonly text?: string;
     readonly error?: string;
 }
+/**
+ * Poll a growing file and re-emit appended bytes as `data`.
+ *
+ * Needed because the DevEco Code CLI is a bun binary that writes nothing when
+ * its stdout is a pipe: with `stdio: 'pipe'` the child stays alive but emits
+ * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout at a file
+ * descriptor works, so the executor captures the child into a temp file and
+ * tails it here. `tools/deveco.ts` already uses the same file-descriptor trick.
+ */
+export declare function createFileTail(filePath: string, intervalMs?: number): {
+    readonly stream: EventEmitter;
+    stop(): void;
+};
 /**
  * Resolve the `deveco` binary: explicit path first, then npm-global shims, then
  * the bare name for PATH resolution by the shell.
