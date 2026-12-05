@@ -10,7 +10,9 @@
  */
 
 import { spawn } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { closeSync, createWriteStream, existsSync, fstatSync, mkdirSync, openSync, readSync, statSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { defineTool } from '@deepseek-ai/dsh-tools';
@@ -123,17 +125,92 @@ function defaultTimer(ms: number, callback: () => void): CodeTimer {
   return { cancel: () => clearTimeout(timer) };
 }
 
+/**
+ * Poll a growing file and re-emit appended bytes as `data`.
+ *
+ * Needed because the DevEco Code CLI is a bun binary that writes nothing when
+ * its stdout is a pipe: with `stdio: 'pipe'` the child stays alive but emits
+ * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout at a file
+ * descriptor works, so the executor captures the child into a temp file and
+ * tails it here. `tools/deveco.ts` already uses the same file-descriptor trick.
+ */
+export function createFileTail(
+  filePath: string,
+  intervalMs = 80
+): { readonly stream: EventEmitter; stop(): void } {
+  const stream = new EventEmitter();
+  let offset = 0;
+  const drain = (): void => {
+    let fd: number;
+    try {
+      fd = openSync(filePath, 'r');
+    } catch {
+      return;
+    }
+    try {
+      const size = fstatSync(fd).size;
+      if (size <= offset) return;
+      const buffer = Buffer.allocUnsafe(size - offset);
+      const read = readSync(fd, buffer, 0, buffer.length, offset);
+      if (read <= 0) return;
+      offset += read;
+      stream.emit('data', buffer.subarray(0, read));
+    } finally {
+      closeSync(fd);
+    }
+  };
+  const timer = setInterval(drain, intervalMs);
+  timer.unref?.();
+  return {
+    stream,
+    stop(): void {
+      clearInterval(timer);
+      drain();
+    }
+  };
+}
+
 function defaultSpawn(
   command: string,
   args: readonly string[],
   options: { cwd: string; shell: boolean; windowsHide: boolean; env: NodeJS.ProcessEnv }
 ): CodeChild {
-  return spawn(command, [...args], {
-    cwd: options.cwd,
-    shell: options.shell,
-    windowsHide: options.windowsHide,
-    env: options.env
-  }) as unknown as CodeChild;
+  const rawPath = join(
+    tmpdir(),
+    `dwguard-code-${String(process.pid)}-${String(Date.now())}-${String(Math.random()).slice(2, 8)}.jsonl`
+  );
+  const fd = openSync(rawPath, 'a');
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(command, [...args], {
+      cwd: options.cwd,
+      shell: options.shell,
+      windowsHide: options.windowsHide,
+      env: options.env,
+      stdio: ['ignore', fd, fd]
+    });
+  } finally {
+    closeSync(fd);
+  }
+  const tail = createFileTail(rawPath);
+  const events = new EventEmitter();
+  const facade = events as EventEmitter & { pid?: number; stdout?: unknown; stderr?: null };
+  facade.pid = child.pid;
+  facade.stdout = tail.stream;
+  facade.stderr = null;
+  child.on('close', (code) => {
+    tail.stop();
+    try {
+      unlinkSync(rawPath);
+    } catch {
+      /* best effort */
+    }
+    events.emit('close', code);
+  });
+  child.on('error', (error) => {
+    events.emit('error', error);
+  });
+  return facade as unknown as CodeChild;
 }
 
 /**
