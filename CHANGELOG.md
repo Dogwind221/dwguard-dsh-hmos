@@ -4,6 +4,28 @@ All notable changes to this plugin are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.8 — 2026-12-06
+
+两处运行时修复：内置 skill 首次加载正文时抛错，`dwguard_code` 在 Windows 上收不到
+DevEco Code 的输出。
+
+### Fixed
+
+- 内置 skill 缺少 `source` 字段：`dsh-skill` 在注册时只做浅校验，首次加载正文时抛
+  `loaded skill "<name>" source must be a string`，整个回合失败；`loadSkills()` 现在为
+  每个 skill 提供 `source`，并补回归测试（#2 / #3，影响所有 1.0.x）。
+- `dwguard_code` 在 Windows 下启动 DevEco Code 后 `events.jsonl` 只有表头、
+  `eventCount` 恒为 0，job 挂到 `codeTimeoutMinutes` 超时：DevEco Code CLI 在 stdout
+  为管道时不输出任何字节。执行器改为把子进程 stdout/stderr 指向临时文件并轮询
+  tail，收到 NDJSON 后照常解析（#4）。
+
+### Verification
+
+- `npm test`：241/241（新增 skill source 2 例、file tail 1 例）。
+- CI：PR #3 / #4 在 ubuntu / macOS / Windows 3/3 通过。
+- PR #4 作者在真实 DevEco CLI（deveco 0.2.5，Windows）上验证：修改前后从 0 字节变为
+  3 行 NDJSON，进程正常 exit 0。
+
 ## 1.0.7 — 2026-11-28
 
 看板接口补上 DSH 的访问检查：`GET /dwguard/board` 先过
