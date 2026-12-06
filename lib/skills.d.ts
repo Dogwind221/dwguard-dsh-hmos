@@ -13,6 +13,7 @@ export interface BundledSkill {
     readonly description: string;
     readonly whenToUse: string;
     readonly content: string;
+    readonly source: string;
 }
 /** Load every bundled skill (bodies from disk, fallback when unavailable). */
 export declare function loadSkills(): BundledSkill[];
