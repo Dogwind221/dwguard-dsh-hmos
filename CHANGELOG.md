@@ -4,6 +4,27 @@ All notable changes to this plugin are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.9 — 2026-12-06
+
+`dwguard_code` 输出采集加固：临时文件权限、失败清理、stderr 分离与测试稳定性。
+
+### Changed
+
+- 捕获文件改为 `0o600`（原为默认 `0o666 & umask`）：DevEco 输出可能包含 prompt 与源码，
+  不应让同机其他用户读到。
+- spawn 失败时（`child.on('error')` 或 spawn 抛错）停止 tail 定时器并删除临时文件，
+  不再泄漏捕获文件。
+- stdout 与 stderr 拆成两个捕获文件：stdout 仍按 JSONL 解析，stderr 恢复写入 job 日志的
+  `# stderr:`，不会再混进 JSONL。
+- `tests/code.test.mjs` 的等待从固定 `setTimeout(150)` 改为截止时间轮询，降低 CI 抖动；
+  新增 `defaultSpawn` 真实子进程用例，校验 stdout/stderr 分离与临时文件清理。
+
+### Verification
+
+- `npm test`：242/242（新增 1 例）。
+- 新用例用 Node 自身作为子进程：stdout 只含 `out-line`、stderr 只含 `err-line`，
+  进程 close 后 tmpdir 中没有 `dwguard-code-*` 残留。
+
 ## 1.0.8 — 2026-12-06
 
 两处运行时修复：内置 skill 首次加载正文时抛错，`dwguard_code` 在 Windows 上收不到

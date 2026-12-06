@@ -72,14 +72,29 @@ export interface CodeEvent {
  *
  * Needed because the DevEco Code CLI is a bun binary that writes nothing when
  * its stdout is a pipe: with `stdio: 'pipe'` the child stays alive but emits
- * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout at a file
- * descriptor works, so the executor captures the child into a temp file and
- * tails it here. `tools/deveco.ts` already uses the same file-descriptor trick.
+ * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout/stderr at
+ * file descriptors works, so the executor captures the child into temp files
+ * and tails them here. `tools/deveco.ts` already uses the same file-descriptor
+ * trick.
  */
 export declare function createFileTail(filePath: string, intervalMs?: number): {
     readonly stream: EventEmitter;
     stop(): void;
 };
+/**
+ * Spawn the DevEco Code CLI with its output captured into temporary files.
+ *
+ * stdout and stderr stay separate: the executor parses stdout as NDJSON and
+ * forwards stderr to the job log as `# stderr:`. Both tails are stopped and
+ * both files removed on `close` and on `error`, so a failed spawn cannot leak
+ * a capture file or a timer.
+ */
+export declare function defaultSpawn(command: string, args: readonly string[], options: {
+    cwd: string;
+    shell: boolean;
+    windowsHide: boolean;
+    env: NodeJS.ProcessEnv;
+}): CodeChild;
 /**
  * Resolve the `deveco` binary: explicit path first, then npm-global shims, then
  * the bare name for PATH resolution by the shell.

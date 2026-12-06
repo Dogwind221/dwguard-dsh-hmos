@@ -130,9 +130,10 @@ function defaultTimer(ms: number, callback: () => void): CodeTimer {
  *
  * Needed because the DevEco Code CLI is a bun binary that writes nothing when
  * its stdout is a pipe: with `stdio: 'pipe'` the child stays alive but emits
- * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout at a file
- * descriptor works, so the executor captures the child into a temp file and
- * tails it here. `tools/deveco.ts` already uses the same file-descriptor trick.
+ * zero bytes (verified on Windows, deveco 0.2.5). Pointing stdout/stderr at
+ * file descriptors works, so the executor captures the child into temp files
+ * and tails them here. `tools/deveco.ts` already uses the same file-descriptor
+ * trick.
  */
 export function createFileTail(
   filePath: string,
@@ -170,44 +171,91 @@ export function createFileTail(
   };
 }
 
-function defaultSpawn(
+interface CaptureFile {
+  readonly fd: number;
+  readonly path: string;
+}
+
+/**
+ * Create one owner-only capture file for a child stream.
+ *
+ * DevEco output may contain prompts and source, so the file is created `0o600`
+ * instead of inheriting the umask. The append mode matters: the child owns a
+ * duplicate of the descriptor and may write before the tail reads it.
+ */
+function createCaptureFile(kind: 'out' | 'err'): CaptureFile {
+  const path = join(
+    tmpdir(),
+    `dwguard-code-${kind}-${String(process.pid)}-${String(Date.now())}-${String(Math.random()).slice(2, 8)}.log`
+  );
+  return { fd: openSync(path, 'a', 0o600), path };
+}
+
+/** Remove a capture file without masking the original failure. */
+function removeQuietly(path: string): void {
+  try {
+    unlinkSync(path);
+  } catch {
+    /* best effort */
+  }
+}
+
+/**
+ * Spawn the DevEco Code CLI with its output captured into temporary files.
+ *
+ * stdout and stderr stay separate: the executor parses stdout as NDJSON and
+ * forwards stderr to the job log as `# stderr:`. Both tails are stopped and
+ * both files removed on `close` and on `error`, so a failed spawn cannot leak
+ * a capture file or a timer.
+ */
+export function defaultSpawn(
   command: string,
   args: readonly string[],
   options: { cwd: string; shell: boolean; windowsHide: boolean; env: NodeJS.ProcessEnv }
 ): CodeChild {
-  const rawPath = join(
-    tmpdir(),
-    `dwguard-code-${String(process.pid)}-${String(Date.now())}-${String(Math.random()).slice(2, 8)}.jsonl`
-  );
-  const fd = openSync(rawPath, 'a');
+  const stdoutCapture = createCaptureFile('out');
+  let stderrCapture: CaptureFile | undefined;
   let child: ReturnType<typeof spawn>;
   try {
+    stderrCapture = createCaptureFile('err');
     child = spawn(command, [...args], {
       cwd: options.cwd,
       shell: options.shell,
       windowsHide: options.windowsHide,
       env: options.env,
-      stdio: ['ignore', fd, fd]
+      stdio: ['ignore', stdoutCapture.fd, stderrCapture.fd]
     });
+  } catch (error) {
+    removeQuietly(stdoutCapture.path);
+    if (stderrCapture !== undefined) removeQuietly(stderrCapture.path);
+    throw error;
   } finally {
-    closeSync(fd);
+    closeSync(stdoutCapture.fd);
+    if (stderrCapture !== undefined) closeSync(stderrCapture.fd);
   }
-  const tail = createFileTail(rawPath);
+  if (stderrCapture === undefined) throw new Error('capture file setup failed');
+  const stdoutTail = createFileTail(stdoutCapture.path);
+  const stderrTail = createFileTail(stderrCapture.path);
   const events = new EventEmitter();
-  const facade = events as EventEmitter & { pid?: number; stdout?: unknown; stderr?: null };
+  const facade = events as EventEmitter & { pid?: number; stdout?: unknown; stderr?: unknown };
   facade.pid = child.pid;
-  facade.stdout = tail.stream;
-  facade.stderr = null;
+  facade.stdout = stdoutTail.stream;
+  facade.stderr = stderrTail.stream;
+  let cleaned = false;
+  const cleanup = (): void => {
+    if (cleaned) return;
+    cleaned = true;
+    stdoutTail.stop();
+    stderrTail.stop();
+    removeQuietly(stdoutCapture.path);
+    removeQuietly(stderrCapture.path);
+  };
   child.on('close', (code) => {
-    tail.stop();
-    try {
-      unlinkSync(rawPath);
-    } catch {
-      /* best effort */
-    }
+    cleanup();
     events.emit('close', code);
   });
   child.on('error', (error) => {
+    cleanup();
     events.emit('error', error);
   });
   return facade as unknown as CodeChild;

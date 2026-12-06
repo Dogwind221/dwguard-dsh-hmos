@@ -3,7 +3,7 @@
 // The process/timer seam is injected so no test spawns a real `deveco`.
 import assert from 'node:assert/strict';
 import EventEmitter from 'node:events';
-import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
@@ -322,8 +322,16 @@ test('run refuses without a Goal brief, without a project dir, or with a missing
 
 // The DevEco Code CLI is a bun binary that writes nothing to a pipe (deveco
 // 0.2.5 on Windows: `stdio: 'pipe'` yields 0 bytes while a file descriptor
-// works). The executor captures the child into a temp file and tails it, so the
+// works). The executor captures the child into temp files and tails them, so the
 // tail is the only thing standing between a job and an empty events.jsonl.
+const waitFor = async (predicate, timeoutMs = 2000, label = 'condition') => {
+  const started = Date.now();
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
 test('createFileTail re-emits bytes appended to the capture file', async () => {
   const { createFileTail } = await import('../lib/tools/code.js');
   const dir = await workspace();
@@ -333,9 +341,37 @@ test('createFileTail re-emits bytes appended to the capture file', async () => {
   const chunks = [];
   tail.stream.on('data', (chunk) => chunks.push(String(chunk)));
   await appendFile(file, '{"type":"step_start"}\n');
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await waitFor(() => chunks.join('').includes('step_start'), 2000, 'first chunk');
   await appendFile(file, '{"type":"step_finish"}\n');
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await waitFor(() => chunks.join('').includes('step_finish'), 2000, 'second chunk');
   tail.stop();
   assert.equal(chunks.join(''), '{"type":"step_start"}\n{"type":"step_finish"}\n');
+});
+
+test('defaultSpawn keeps stdout and stderr separate and removes capture files', async () => {
+  const { defaultSpawn } = await import('../lib/tools/code.js');
+  const dir = await workspace();
+  const child = defaultSpawn(
+    process.execPath,
+    ['-e', 'process.stdout.write("out-line\\n"); process.stderr.write("err-line\\n")'],
+    { cwd: dir, shell: false, windowsHide: true, env: process.env }
+  );
+  const stdout = [];
+  const stderr = [];
+  child.stdout?.on('data', (chunk) => stdout.push(String(chunk)));
+  child.stderr?.on('data', (chunk) => stderr.push(String(chunk)));
+  const code = await new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', resolve);
+  });
+  assert.equal(code, 0);
+  assert.match(stdout.join(''), /out-line/);
+  assert.match(stderr.join(''), /err-line/);
+  assert.doesNotMatch(stdout.join(''), /err-line/);
+  assert.doesNotMatch(stderr.join(''), /out-line/);
+  const leftovers = (await readdir(tmpdir())).filter(
+    (name) =>
+      name.startsWith(`dwguard-code-out-${process.pid}-`) || name.startsWith(`dwguard-code-err-${process.pid}-`)
+  );
+  assert.deepEqual(leftovers, []);
 });
