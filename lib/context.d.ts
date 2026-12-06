@@ -13,6 +13,8 @@ export interface SkillContribution {
     readonly description: string;
     readonly whenToUse?: string;
     readonly content: string;
+    /** Required by `dsh-skill`: the body is rejected when this is missing. */
+    readonly source: string;
 }
 /** One ordered system-prompt section. */
 export interface PromptSectionInput {
