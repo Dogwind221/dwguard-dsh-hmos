@@ -14,7 +14,7 @@
     "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@dwguard/hmos-core": "0.1.0",
+    "dwguard-hmos-core": "0.1.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "ajv": "^8.17.1",

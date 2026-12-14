@@ -10,7 +10,7 @@ import { createSpecTool, createPrereviewTool, createDispatchTool, createAuditDim
   createAuditTool, createStatusTool, createConfirmTool, createRulesTool, createKnowledgeTool,
   createScanTool, createShadowTool, createCodeTool, createDevecoTool, createAestheticTool,
   createDesignTool, createHarnessTool, createCalibrationTool,
-  resolveOptions, withCommandIdempotency } from '@dwguard/hmos-core';
+  resolveOptions, withCommandIdempotency } from 'dwguard-hmos-core';
 import { schema, parameters } from './schema.mjs';
 import { catalog, dashboard } from './board.mjs';
 import { selectWorkspace, checkShared, checkInputs } from './workspace.mjs';

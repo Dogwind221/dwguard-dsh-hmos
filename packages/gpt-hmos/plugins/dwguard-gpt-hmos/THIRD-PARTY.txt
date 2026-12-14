@@ -1,4 +1,4 @@
-@dwguard/hmos-core
+dwguard-hmos-core
 MIT License
 
 Copyright (c) 2026 DwGuard-Dsh-Hmos contributors

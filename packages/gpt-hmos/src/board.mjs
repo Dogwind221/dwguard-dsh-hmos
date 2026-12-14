@@ -1,7 +1,7 @@
 import { basename } from 'node:path';
-import { collectSnapshot, readBoard, resolvePaths } from '@dwguard/hmos-core';
-import { RULES } from '@dwguard/hmos-core/rules.js';
-import { DIMENSION_LABELS } from '@dwguard/hmos-core/model.js';
+import { collectSnapshot, readBoard, resolvePaths } from 'dwguard-hmos-core';
+import { RULES } from 'dwguard-hmos-core/rules.js';
+import { DIMENSION_LABELS } from 'dwguard-hmos-core/model.js';
 
 export const catalog = {
   labels: DIMENSION_LABELS,

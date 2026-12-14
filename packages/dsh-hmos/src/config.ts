@@ -1,7 +1,7 @@
 /**
  * DSH loader-facing configuration schema.
  *
- * The defaults and normalization live in @dwguard/hmos-core's resolveOptions;
+ * The defaults and normalization live in dwguard-hmos-core's resolveOptions;
  * this schemastery schema only validates the dsh row's config block. The two
  * must stay in lockstep — tests/core-wiring.test.mjs asserts their defaults
  * resolve to the same options.
@@ -11,7 +11,7 @@
 
 import z from '@deepseek-ai/schemastery';
 
-import { SCREEN_FAMILIES } from '@dwguard/hmos-core/model.js';
+import { SCREEN_FAMILIES } from 'dwguard-hmos-core/model.js';
 
 /** Loader-facing schema of the `dsh` row's `config` block. */
 export const Config = z.object({
@@ -129,5 +129,5 @@ export const Config = z.object({
   designLicenseRequired: z.boolean().default(true)
 });
 
-export { resolveOptions } from '@dwguard/hmos-core/config.js';
-export type { Options } from '@dwguard/hmos-core/config.js';
+export { resolveOptions } from 'dwguard-hmos-core/config.js';
+export type { Options } from 'dwguard-hmos-core/config.js';

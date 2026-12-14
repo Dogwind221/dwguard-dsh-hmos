@@ -21,7 +21,7 @@ const body = await readFile('ui/index.html','utf8');
 const js = app.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 await writeFile(plugin + '/dist/workbench.html', body.replace('/* STYLE */', () => css).replace('/* APP */', () => js));
 for (const file of ['engineering.json','sops.json']) {
-  await copyFile(new URL(import.meta.resolve('@dwguard/hmos-core/knowledge/' + file)), plugin + '/knowledge/' + file);
+  await copyFile(new URL(import.meta.resolve('dwguard-hmos-core/knowledge/' + file)), plugin + '/knowledge/' + file);
 }
 await copyFile('LICENSE', plugin + '/LICENSE');
 const licenses = new Map();
@@ -37,7 +37,7 @@ for (const file of Object.keys({ ...server.metafile.inputs, ...app.metafile.inpu
   if (!license) console.warn('Check license for', meta.name);
   licenses.set(folder, meta.name + '@' + meta.version + ' · ' + meta.license + '\n' + (license ?? ''));
 }
-const core = dirname(dirname(fileURLToPath(import.meta.resolve('@dwguard/hmos-core'))));
+const core = dirname(dirname(fileURLToPath(import.meta.resolve('dwguard-hmos-core'))));
 const coreLicense = await readFile(resolve(core, 'LICENSE'), 'utf8');
-await writeFile(plugin + '/THIRD-PARTY.txt', ['@dwguard/hmos-core\n' + coreLicense, ...[...licenses.values()].sort()].join('\n\n'));
+await writeFile(plugin + '/THIRD-PARTY.txt', ['dwguard-hmos-core\n' + coreLicense, ...[...licenses.values()].sort()].join('\n\n'));
 console.log('Desktop bundle ready · ' + pkg.version);

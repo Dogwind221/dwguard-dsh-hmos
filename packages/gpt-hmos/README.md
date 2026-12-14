@@ -62,7 +62,7 @@
 
 ## 源码开发
 
-安装压缩包仅包含运行所需文件和说明。源码位于 monorepo 的 `packages/gpt-hmos`，core 在 `packages/core`（`@dwguard/hmos-core` 0.1.0，通过 workspace 解析）。在仓库根运行 `npm ci`、`npm run build`、`npm test`；core 变化后重新构建即可。已构建的运行包不依赖相邻仓库。
+安装压缩包仅包含运行所需文件和说明。源码位于 monorepo 的 `packages/gpt-hmos`，core 在 `packages/core`（`dwguard-hmos-core` 0.1.0，通过 workspace 解析）。在仓库根运行 `npm ci`、`npm run build`、`npm test`；core 变化后重新构建即可。已构建的运行包不依赖相邻仓库。
 
 - `npm run build` 用 esbuild 生成独立 Node 服务和浏览器页面，同步知识资源、许可证。业务逻辑在 core，GPT 层做参数转换、工作区选择、MCP 注册和页面渲染。
 - `npm test` 通过官方 SDK 启动真实 stdio 服务，覆盖嵌套参数校验、严格验收、重复提交、路径、回归与工作区选择。Windows 的目录链接测试需要允许创建临时 junction。

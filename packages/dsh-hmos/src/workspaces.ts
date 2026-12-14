@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
-import { readTextOrNull, writeTextAtomic } from '@dwguard/hmos-core/util/fs.js';
+import { readTextOrNull, writeTextAtomic } from 'dwguard-hmos-core/util/fs.js';
 
 /** One remembered workspace. */
 export interface WorkspaceRecord {

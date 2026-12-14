@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Release-order gate: the DSH adapter pins an exact @dwguard/hmos-core version
+ * Release-order gate: the DSH adapter pins an exact dwguard-hmos-core version
  * and may only be released after that core version is on the registry.
  */
 import { spawnSync } from 'node:child_process';
@@ -14,15 +14,15 @@ const readJson = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const core = readJson('packages/core/package.json');
 const dsh = readJson('packages/dsh-hmos/package.json');
 const gpt = readJson('packages/gpt-hmos/package.json');
-const pin = dsh.dependencies?.['@dwguard/hmos-core'];
+const pin = dsh.dependencies?.['dwguard-hmos-core'];
 
 if (pin !== core.version) {
-  console.error(`release-order: packages/dsh-hmos must pin @dwguard/hmos-core exactly; pin=${pin} core=${core.version}`);
+  console.error(`release-order: packages/dsh-hmos must pin dwguard-hmos-core exactly; pin=${pin} core=${core.version}`);
   process.exit(1);
 }
-const gptPin = gpt.dependencies?.['@dwguard/hmos-core'];
+const gptPin = gpt.dependencies?.['dwguard-hmos-core'];
 if (gptPin !== core.version) {
-  console.error(`release-order: packages/gpt-hmos must pin @dwguard/hmos-core exactly; pin=${gptPin} core=${core.version}`);
+  console.error(`release-order: packages/gpt-hmos must pin dwguard-hmos-core exactly; pin=${gptPin} core=${core.version}`);
   process.exit(1);
 }
 
