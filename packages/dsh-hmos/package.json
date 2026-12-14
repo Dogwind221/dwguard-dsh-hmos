@@ -117,5 +117,8 @@
   "homepage": "https://github.com/Dogwind221/dwguard-dsh-hmos",
   "bugs": {
     "url": "https://github.com/Dogwind221/dwguard-dsh-hmos/issues"
+  },
+  "dependencies": {
+    "@dwguard/hmos-core": "0.1.0"
   }
 }

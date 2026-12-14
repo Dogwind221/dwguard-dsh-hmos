@@ -1,15 +1,11 @@
 /**
- * `dwguard_dispatch` — build the Goal-mode brief and hand the pack over.
+ * DSH adapter for the core `dispatch` tool.
  *
- * @module dwguard-dsh-hmos/tools/dispatch
+ * The DSH host supplies the session working directory (and the optional
+ * harmony_ui_tree bridge); the tool logic lives in @dwguard/hmos-core.
  */
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import type { ToolResult } from '@dwguard/hmos-core';
 import type { Options } from '../config.js';
 import type { PluginContext } from '../context.js';
-import { type ToolResult } from '../result.js';
-/**
- * Create the `dwguard_dispatch` tool.
- * @param options - resolved plugin options.
- * @param ctx - plugin context (used to resolve the session working directory).
- */
 export declare function createDispatchTool(options: Options, ctx?: PluginContext): ToolDefinition<unknown, ToolResult>;

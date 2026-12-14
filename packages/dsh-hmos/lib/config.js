@@ -1,15 +1,15 @@
 /**
- * Plugin configuration and its defensive normalization.
+ * DSH loader-facing configuration schema.
  *
- * The loader validates this schema before `apply` runs, but `apply` also
- * accepts an empty object (a row with no `config:`), so every field is
- * re-defaulted here instead of trusting the argument.
+ * The defaults and normalization live in @dwguard/hmos-core's resolveOptions;
+ * this schemastery schema only validates the dsh row's config block. The two
+ * must stay in lockstep — tests/core-wiring.test.mjs asserts their defaults
+ * resolve to the same options.
  *
  * @module dwguard-dsh-hmos/config
  */
 import z from '@deepseek-ai/schemastery';
-import { resolveDevicePolicy } from './device.js';
-import { SCREEN_FAMILIES } from './model.js';
+import { SCREEN_FAMILIES } from '@dwguard/hmos-core/model.js';
 /** Loader-facing schema of the `dsh` row's `config` block. */
 export const Config = z.object({
     /** Directory (relative to the workspace, or absolute) holding the shared protocol. */
@@ -125,147 +125,4 @@ export const Config = z.object({
     /** Exclude cards whose license is unknown from search results. */
     designLicenseRequired: z.boolean().default(true)
 });
-const DEFAULTS = {
-    sharedDir: '.shared',
-    promptSection: true,
-    installSkills: true,
-    minCriteriaPerDimension: 1,
-    requireRebuttalOnBlocker: true,
-    requirePrereviewBeforeDispatch: true,
-    knowledgeMaxEntriesPerTopic: 200,
-    docsDir: '',
-    shadowIntervalMinutes: 10,
-    stallMinutes: 30,
-    executor: 'auto',
-    devecocliPath: '',
-    harmonySdkPath: '',
-    devecoCodePath: '',
-    codeProjectDir: '',
-    codeModel: '',
-    codeAgent: '',
-    codeAuto: false,
-    codeTimeoutMinutes: 45,
-    device: resolveDevicePolicy({}),
-    designTopK: 5,
-    designMaxChunks: 2000,
-    designRanker: 'lexical',
-    designBriefCards: 5,
-    designBrandCards: 3,
-    designPrincipleCards: 3,
-    maxAuditRounds: 5,
-    maxDesignSearches: 12,
-    harnessMaxRetries: 3,
-    boardToken: '',
-    maxDevecoLogBytes: 10 * 1024 * 1024,
-    strictEvidence: true,
-    devecoMcpCommand: 'deveco-mcp',
-    hdcPath: 'hdc',
-    hvigorPath: 'hvigorw',
-    designEmbeddingEndpoint: '',
-    designEmbeddingProvider: 'openai',
-    designEmbeddingModel: 'text-embedding-3-small',
-    designEmbeddingModelVersion: '',
-    designEmbeddingApiKeyEnv: 'DWG_DESIGN_EMBEDDING_KEY',
-    designEmbeddingTimeoutMs: 8000,
-    designEmbeddingWeight: 0.35,
-    aestheticTemplatesDir: '',
-    designPacksDir: '',
-    designClipEndpoint: '',
-    designClipModel: 'clip-vit-base-patch32',
-    designClipModelVersion: '',
-    designClipProvider: 'custom',
-    designClipApiKeyEnv: 'DWG_DESIGN_CLIP_KEY',
-    designClipTimeoutMs: 8000,
-    designClipWeight: 0.5,
-    designLicenseRequired: true
-};
-function bool(value, fallback) {
-    return typeof value === 'boolean' ? value : fallback;
-}
-function positiveInt(value, fallback, min) {
-    if (typeof value !== 'number' || !Number.isFinite(value))
-        return fallback;
-    return Math.max(min, Math.trunc(value));
-}
-function str(value, fallback) {
-    return typeof value === 'string' && value.trim().length > 0 ? value.trim() : fallback;
-}
-function fraction(value, fallback) {
-    if (typeof value !== 'number' || !Number.isFinite(value))
-        return fallback;
-    return Math.min(1, Math.max(0, value));
-}
-/**
- * Normalize whatever the loader passed into complete options.
- * @param raw - the row's config value (possibly `undefined`).
- * @returns options with every default applied.
- */
-export function resolveOptions(raw) {
-    const input = (raw ?? {});
-    return {
-        sharedDir: str(input['sharedDir'], DEFAULTS.sharedDir),
-        promptSection: bool(input['promptSection'], DEFAULTS.promptSection),
-        installSkills: bool(input['installSkills'], DEFAULTS.installSkills),
-        minCriteriaPerDimension: positiveInt(input['minCriteriaPerDimension'], DEFAULTS.minCriteriaPerDimension, 1),
-        requireRebuttalOnBlocker: bool(input['requireRebuttalOnBlocker'], DEFAULTS.requireRebuttalOnBlocker),
-        requirePrereviewBeforeDispatch: bool(input['requirePrereviewBeforeDispatch'], DEFAULTS.requirePrereviewBeforeDispatch),
-        knowledgeMaxEntriesPerTopic: positiveInt(input['knowledgeMaxEntriesPerTopic'], DEFAULTS.knowledgeMaxEntriesPerTopic, 1),
-        docsDir: typeof input['docsDir'] === 'string' ? input['docsDir'].trim() : DEFAULTS.docsDir,
-        shadowIntervalMinutes: positiveInt(input['shadowIntervalMinutes'], DEFAULTS.shadowIntervalMinutes, 1),
-        stallMinutes: positiveInt(input['stallMinutes'], DEFAULTS.stallMinutes, 1),
-        executor: input['executor'] === 'ide' || input['executor'] === 'cli' ? input['executor'] : 'auto',
-        devecocliPath: typeof input['devecocliPath'] === 'string' ? input['devecocliPath'].trim() : DEFAULTS.devecocliPath,
-        harmonySdkPath: typeof input['harmonySdkPath'] === 'string' ? input['harmonySdkPath'].trim() : DEFAULTS.harmonySdkPath,
-        devecoCodePath: typeof input['devecoCodePath'] === 'string' ? input['devecoCodePath'].trim() : DEFAULTS.devecoCodePath,
-        codeProjectDir: typeof input['codeProjectDir'] === 'string' ? input['codeProjectDir'].trim() : DEFAULTS.codeProjectDir,
-        codeModel: typeof input['codeModel'] === 'string' ? input['codeModel'].trim() : DEFAULTS.codeModel,
-        codeAgent: typeof input['codeAgent'] === 'string' ? input['codeAgent'].trim() : DEFAULTS.codeAgent,
-        codeAuto: bool(input['codeAuto'], DEFAULTS.codeAuto),
-        codeTimeoutMinutes: Math.min(240, positiveInt(input['codeTimeoutMinutes'], DEFAULTS.codeTimeoutMinutes, 1)),
-        device: resolveDevicePolicy({
-            hostMemoryGb: input['hostMemoryGb'],
-            deviceMode: input['deviceMode'],
-            matrixMinMemoryGb: input['matrixMinMemoryGb'],
-            deviceMatrix: input['deviceMatrix'],
-            matrixScope: input['matrixScope'],
-            allowMissingMatrixFamilies: input['allowMissingMatrixFamilies'],
-            devicePool: input['devicePool'],
-            maxConcurrency: input['maxConcurrency'],
-            deviceLockTimeoutMs: input['deviceLockTimeoutMs']
-        }),
-        designTopK: positiveInt(input['designTopK'], DEFAULTS.designTopK, 1),
-        designMaxChunks: positiveInt(input['designMaxChunks'], DEFAULTS.designMaxChunks, 1),
-        designRanker: input['designRanker'] === 'hybrid' ? 'hybrid' : 'lexical',
-        designBriefCards: positiveInt(input['designBriefCards'], DEFAULTS.designBriefCards, 1),
-        designBrandCards: positiveInt(input['designBrandCards'], DEFAULTS.designBrandCards, 0),
-        designPrincipleCards: positiveInt(input['designPrincipleCards'], DEFAULTS.designPrincipleCards, 0),
-        maxAuditRounds: positiveInt(input['maxAuditRounds'], DEFAULTS.maxAuditRounds, 1),
-        maxDesignSearches: positiveInt(input['maxDesignSearches'], DEFAULTS.maxDesignSearches, 1),
-        harnessMaxRetries: positiveInt(input['harnessMaxRetries'], DEFAULTS.harnessMaxRetries, 1),
-        boardToken: str(input['boardToken'], DEFAULTS.boardToken),
-        maxDevecoLogBytes: positiveInt(input['maxDevecoLogBytes'], DEFAULTS.maxDevecoLogBytes, 1024),
-        strictEvidence: input['strictEvidence'] === false ? false : true,
-        devecoMcpCommand: str(input['devecoMcpCommand'], DEFAULTS.devecoMcpCommand),
-        hdcPath: str(input['hdcPath'], DEFAULTS.hdcPath),
-        hvigorPath: str(input['hvigorPath'], DEFAULTS.hvigorPath),
-        designEmbeddingEndpoint: typeof input['designEmbeddingEndpoint'] === 'string' ? input['designEmbeddingEndpoint'].trim() : DEFAULTS.designEmbeddingEndpoint,
-        designEmbeddingProvider: input['designEmbeddingProvider'] === 'dashscope' ? 'dashscope' : DEFAULTS.designEmbeddingProvider,
-        designEmbeddingModel: str(input['designEmbeddingModel'], DEFAULTS.designEmbeddingModel),
-        designEmbeddingModelVersion: str(input['designEmbeddingModelVersion'], DEFAULTS.designEmbeddingModelVersion),
-        designEmbeddingApiKeyEnv: str(input['designEmbeddingApiKeyEnv'], DEFAULTS.designEmbeddingApiKeyEnv),
-        designEmbeddingTimeoutMs: positiveInt(input['designEmbeddingTimeoutMs'], DEFAULTS.designEmbeddingTimeoutMs, 1000),
-        designEmbeddingWeight: fraction(input['designEmbeddingWeight'], DEFAULTS.designEmbeddingWeight),
-        aestheticTemplatesDir: typeof input['aestheticTemplatesDir'] === 'string'
-            ? input['aestheticTemplatesDir'].trim()
-            : DEFAULTS.aestheticTemplatesDir,
-        designPacksDir: typeof input['designPacksDir'] === 'string' ? input['designPacksDir'].trim() : DEFAULTS.designPacksDir,
-        designClipEndpoint: typeof input['designClipEndpoint'] === 'string' ? input['designClipEndpoint'].trim() : DEFAULTS.designClipEndpoint,
-        designClipModel: str(input['designClipModel'], DEFAULTS.designClipModel),
-        designClipModelVersion: str(input['designClipModelVersion'], DEFAULTS.designClipModelVersion),
-        designClipProvider: input['designClipProvider'] === 'dashscope' ? 'dashscope' : DEFAULTS.designClipProvider,
-        designClipApiKeyEnv: str(input['designClipApiKeyEnv'], DEFAULTS.designClipApiKeyEnv),
-        designClipTimeoutMs: positiveInt(input['designClipTimeoutMs'], DEFAULTS.designClipTimeoutMs, 1000),
-        designClipWeight: fraction(input['designClipWeight'], DEFAULTS.designClipWeight),
-        designLicenseRequired: bool(input['designLicenseRequired'], DEFAULTS.designLicenseRequired)
-    };
-}
+export { resolveOptions } from '@dwguard/hmos-core/config.js';

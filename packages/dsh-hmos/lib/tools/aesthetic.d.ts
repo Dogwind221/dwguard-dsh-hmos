@@ -1,16 +1,11 @@
 /**
- * `dwguard_aesthetic` — the 0.6.1 aesthetic learning tool.
+ * DSH adapter for the core `aesthetic` tool.
  *
- * Four actions, one gate: `learn` proposes, the user chooses, `apply` writes.
- * `baseline` only saves after a passing audit and a user confirmation; `compare`
- * turns a layout dump into numeric diffs, never pixel guesses.
- *
- * @module dwguard-dsh-hmos/tools/aesthetic
+ * The DSH host supplies the session working directory (and the optional
+ * harmony_ui_tree bridge); the tool logic lives in @dwguard/hmos-core.
  */
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools';
+import type { ToolResult } from '@dwguard/hmos-core';
 import type { Options } from '../config.js';
 import type { PluginContext } from '../context.js';
-import type { AestheticProfile } from '../aesthetic.js';
-import { type ToolResult } from '../result.js';
 export declare function createAestheticTool(options: Options, ctx?: PluginContext): ToolDefinition<unknown, ToolResult>;
-export type { AestheticProfile };
