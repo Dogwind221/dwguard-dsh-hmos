@@ -1,0 +1,17 @@
+{
+  "name": "dwguard-protocol-tests",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cross-adapter protocol fixtures for DwGuard (DSH + GPT/MCP).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

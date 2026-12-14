@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "name": "safety/path-escape",
+  "requires": [
+    "dwguard_scan"
+  ],
+  "calls": [
+    {
+      "tool": "dwguard_scan",
+      "args": {
+        "path": ".."
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "expect": {
+    "filesAbsent": [
+      ".shared/artifacts/scan-1.json"
+    ]
+  }
+}

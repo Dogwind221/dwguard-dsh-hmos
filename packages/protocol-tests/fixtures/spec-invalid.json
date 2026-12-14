@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "name": "spec/invalid-vague",
+  "requires": [
+    "dwguard_spec"
+  ],
+  "calls": [
+    {
+      "tool": "dwguard_spec",
+      "args": {
+        "action": "write",
+        "title": "模糊任务包",
+        "requirement": "做一个好用的页面，让用户觉得舒服，并支持常见操作。",
+        "spec": "首页展示内容并支持操作，数据保存在本地。",
+        "criteria": [
+          {
+            "id": "F-01",
+            "dimension": "function",
+            "statement": "界面美观",
+            "verify": "看着不错"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "expect": {
+    "filesAbsent": [
+      ".shared/tasks/spec.json"
+    ]
+  }
+}

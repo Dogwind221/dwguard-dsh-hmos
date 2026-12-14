@@ -13,7 +13,7 @@
   "scripts": {
     "build": "npm run build -w @dwguard/hmos-core && npm run build -w dwguard-dsh-hmos && npm run build -w dwguard-gpt-hmos",
     "typecheck": "npm run build -w @dwguard/hmos-core && npm run typecheck -w @dwguard/hmos-core && npm run typecheck -w dwguard-dsh-hmos",
-    "test": "npm run build -w @dwguard/hmos-core && npm test -w @dwguard/hmos-core && npm test -w dwguard-dsh-hmos && npm test -w dwguard-gpt-hmos",
+    "test": "npm run build -w @dwguard/hmos-core && npm test -w @dwguard/hmos-core && npm test -w dwguard-dsh-hmos && npm test -w dwguard-gpt-hmos && npm test -w dwguard-protocol-tests",
     "verify:publish": "npm run verify:publish -w dwguard-dsh-hmos",
     "release": "npm run release -w dwguard-dsh-hmos",
     "doctor": "npm run doctor -w dwguard-dsh-hmos"
