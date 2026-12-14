@@ -14,8 +14,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 const REQUIRED = [
-  { name: '@deepseek-ai/dsh-tools', version: '0.2.1-rc.5' },
-  { name: '@deepseek-ai/schemastery', version: '3.18.5' }
+  { name: '@deepseek-ai/dsh-tools', version: '0.3.0-rc.2' },
+  { name: '@deepseek-ai/schemastery', version: '3.20.0' }
 ];
 
 const missing = [];
