@@ -22,6 +22,10 @@ npm test
 - `npm run release` and `npm run verify:publish` delegate to `packages/dsh-hmos`.
 - The DSH plugin still commits its built `lib/`; CI rejects a stale `packages/dsh-hmos/lib`.
 
+## Release order
+
+`@dwguard/hmos-core` must be published before `dwguard-dsh-hmos`: the DSH adapter pins the exact core version at runtime. Run `npm run verify:release-order` before tagging; see [RELEASING.md](RELEASING.md). The GPT adapter is private and is not published to npm.
+
 ## Status
 
 PR-1 moved the package layout into this workspace; PR-2 wired the DSH adapter to `@dwguard/hmos-core`; PR-3 moved the GPT/MCP adapter into `packages/gpt-hmos`; PR-4 added the first cross-adapter protocol fixtures; PR-5 moved the first pure-core test suite (28 tests) into `packages/core/tests`; PR-6 extends the protocol suite with capability manifests, gate/idempotency/board/schemaVersion fixtures and a DSH↔GPT writer/reader matrix. The remaining 216 DSH/tool tests stay in the adapter, and the core modules there are still re-export shims.
