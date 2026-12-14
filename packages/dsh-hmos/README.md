@@ -657,7 +657,7 @@ npm install
 npm run build
 
 # 单元 + 集成测试（node:test；会自动先跑 scripts/preflight.mjs 检查宿主测试依赖）
-# PR-9 后本包是 56 个 host/adapter 用例；core 的 191 个用例在 packages/core/tests
+# PR-9 后本包是 54 个 host/adapter 用例；core 的 191 个用例在 packages/core/tests
 npm test
 ```
 
