@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "name": "local-only/deveco",
+  "requires": [
+    "dwguard_deveco"
+  ],
+  "requiresLocal": true,
+  "calls": [
+    {
+      "tool": "dwguard_deveco",
+      "args": {
+        "action": "env"
+      },
+      "expect": {
+        "ok": true
+      }
+    }
+  ],
+  "expect": {}
+}

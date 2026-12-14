@@ -391,6 +391,10 @@ export function createSpecTool(options: Options, ctx: HostServices): ToolDefinit
     async execute(rawArgs: unknown, exec: ToolRunContext): Promise<ToolResult> {
       const args = asRecord(rawArgs, TOOL);
       const action = requiredEnum(args, 'action', ['write', 'read', 'validate'] as const, TOOL);
+      const requestedSchema = args['schemaVersion'];
+      if (requestedSchema !== undefined && requestedSchema !== 1) {
+        throw new ArgError(`${TOOL}: schemaVersion ${String(requestedSchema)} 不受支持；当前只支持 1。`);
+      }
       const paths = await pathsOf(exec, { options, ctx }, TOOL);
       const now = nowIso();
 

@@ -13,13 +13,22 @@ const CORE = join(REPO, 'packages', 'core', 'lib');
 const GPT_SERVER = join(REPO, 'packages', 'gpt-hmos', 'plugins', 'dwguard-gpt-hmos', 'dist', 'server.mjs');
 
 const TOOL_FILES = {
+  dwguard_aesthetic: ['aesthetic', 'createAestheticTool'],
+  dwguard_audit_dimension: ['auditDimension', 'createAuditDimensionTool'],
   dwguard_spec: ['spec', 'createSpecTool'],
   dwguard_prereview: ['prereview', 'createPrereviewTool'],
   dwguard_dispatch: ['dispatch', 'createDispatchTool'],
   dwguard_audit: ['audit', 'createAuditTool'],
-  dwguard_audit_dimension: ['auditDimension', 'createAuditDimensionTool'],
+  dwguard_calibration: ['calibration', 'createCalibrationTool'],
+  dwguard_code: ['code', 'createCodeTool'],
   dwguard_confirm: ['confirm', 'createConfirmTool'],
+  dwguard_design: ['design', 'createDesignTool'],
+  dwguard_deveco: ['deveco', 'createDevecoTool'],
+  dwguard_harness: ['harness', 'createHarnessTool'],
+  dwguard_knowledge: ['knowledge', 'createKnowledgeTool'],
+  dwguard_rules: ['rules', 'createRulesTool'],
   dwguard_scan: ['scan', 'createScanTool'],
+  dwguard_shadow: ['shadow', 'createShadowTool'],
   dwguard_status: ['status', 'createStatusTool']
 };
 
@@ -33,6 +42,11 @@ export async function dshDriver() {
   }
   return {
     name: 'dsh-hmos',
+    capabilities: {
+      tools: [...Object.keys(TOOL_FILES), 'dwguard_board'],
+      board: true,
+      localOnly: false
+    },
     async open(workspace) {
       return {
         async call(name, args) {
@@ -60,6 +74,14 @@ export async function dshDriver() {
 export async function gptDriver() {
   return {
     name: 'gpt-hmos',
+    capabilities: {
+      tools: [
+        ...Object.keys(TOOL_FILES),
+        'dwguard_board'
+      ],
+      board: true,
+      localOnly: false
+    },
     async open(workspace) {
       const client = new Client({ name: 'dwguard-protocol-test', version: '1.0.0' }, { capabilities: {} });
       const transport = new StdioClientTransport({
@@ -96,6 +118,11 @@ export async function gptDriver() {
 
 /** Run one fixture.json against one adapter driver in a fresh temp workspace. */
 export async function runFixture(driver, fixture, label = `${driver.name}:${fixture.name}`) {
+  const missing = (fixture.requires ?? []).filter((tool) => !driver.capabilities.tools.includes(tool));
+  if (missing.length > 0) return { skipped: true, reason: `missing capability: ${missing.join(', ')}` };
+  if (fixture.requiresLocal === true && driver.capabilities.localOnly !== true) {
+    return { skipped: true, reason: 'fixture needs a local device / DevEco environment' };
+  }
   const workspace = await mkdtemp(join(tmpdir(), 'dwguard-protocol-'));
   try {
     for (const seed of fixture.seed ?? []) {
@@ -132,8 +159,42 @@ export async function runFixture(driver, fixture, label = `${driver.name}:${fixt
           throw new Error(`${label}: expected phase ${fixture.expect.phase}, got ${board?.phase}`);
         }
       }
+      if (fixture.expect?.board !== undefined) {
+        const board = await session.board();
+        for (const [key, value] of Object.entries(fixture.expect.board)) {
+          if (JSON.stringify(board?.[key]) !== JSON.stringify(value)) {
+            throw new Error(`${label}: expected board.${key}=${JSON.stringify(value)}, got ${JSON.stringify(board?.[key])}`);
+          }
+        }
+      }
     } finally {
       await session.close();
+    }
+  } finally {
+    await rm(workspace, { recursive: true, force: true, maxRetries: 3 });
+  }
+  return { skipped: false };
+}
+
+/** Run a writer/reader check: writer writes a spec, reader sees it on its board. */
+export async function runCrossRead(writer, reader, pack, label) {
+  const workspace = await mkdtemp(join(tmpdir(), 'dwguard-cross-'));
+  try {
+    const write = await writer.open(workspace);
+    try {
+      const result = await write.call('dwguard_spec', pack);
+      if (result.ok !== true) throw new Error(`${label}: writer spec failed: ${result.error ?? result.text ?? 'ok=false'}`);
+    } finally {
+      await write.close();
+    }
+    const read = await reader.open(workspace);
+    try {
+      const board = await read.board();
+      if (board?.phase !== 'prereview') throw new Error(`${label}: reader expected phase prereview, got ${board?.phase}`);
+      const status = await read.call('dwguard_status', {});
+      if (status.ok !== true) throw new Error(`${label}: reader status failed: ${status.error ?? status.text ?? 'ok=false'}`);
+    } finally {
+      await read.close();
     }
   } finally {
     await rm(workspace, { recursive: true, force: true, maxRetries: 3 });

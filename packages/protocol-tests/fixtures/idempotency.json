@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "name": "idempotency/spec-command-id",
+  "requires": [
+    "dwguard_spec",
+    "dwguard_status"
+  ],
+  "calls": [
+    {
+      "tool": "dwguard_spec",
+      "args": {
+        "action": "write",
+        "title": "通勤卡 · 到站提醒",
+        "requirement": "用户希望到达换乘站前收到提醒，在首页看到下一班列车的到站时间。",
+        "spec": "首页展示通勤卡，包含站点名称、下一班列车到站时间和提醒开关，保存在本地。",
+        "criteria": [
+          {
+            "id": "F-01",
+            "dimension": "function",
+            "statement": "点击提醒开关 1 次后状态变为已开启",
+            "verify": "对照点击前后的状态记录"
+          },
+          {
+            "id": "F-02",
+            "dimension": "function",
+            "statement": "重新启动 1 次后仍能读取提醒状态",
+            "verify": "对照重启前后的偏好记录"
+          },
+          {
+            "id": "A-01",
+            "dimension": "aesthetic",
+            "statement": "通勤卡片的内边距为 16vp",
+            "verify": "检查组件树的边界与内边距"
+          },
+          {
+            "id": "A-02",
+            "dimension": "aesthetic",
+            "statement": "卡片站名和到站时间间距为 8vp",
+            "verify": "从布局树取两段文字的坐标"
+          },
+          {
+            "id": "P-01",
+            "dimension": "performance",
+            "statement": "冷启动至可交互时间 ≤ 800ms",
+            "verify": "读取启动性能追踪的首帧时间"
+          },
+          {
+            "id": "P-02",
+            "dimension": "performance",
+            "statement": "滑动 10 秒内丢帧率低于 2%",
+            "verify": "采集滑动期间帧率统计"
+          },
+          {
+            "id": "X-01",
+            "dimension": "accessibility",
+            "statement": "提醒按钮可点击区域至少为 48vp",
+            "verify": "从无障碍树读取交互区域宽高"
+          },
+          {
+            "id": "X-02",
+            "dimension": "accessibility",
+            "statement": "提醒文本对比度至少为 4.5:1",
+            "verify": "测量文字和背景的颜色对比度"
+          }
+        ],
+        "commandId": "freeze-1"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "dwguard_spec",
+      "args": {
+        "action": "write",
+        "title": "通勤卡 · 到站提醒",
+        "requirement": "用户希望到达换乘站前收到提醒，在首页看到下一班列车的到站时间。",
+        "spec": "首页展示通勤卡，包含站点名称、下一班列车到站时间和提醒开关，保存在本地。",
+        "criteria": [
+          {
+            "id": "F-01",
+            "dimension": "function",
+            "statement": "点击提醒开关 1 次后状态变为已开启",
+            "verify": "对照点击前后的状态记录"
+          },
+          {
+            "id": "F-02",
+            "dimension": "function",
+            "statement": "重新启动 1 次后仍能读取提醒状态",
+            "verify": "对照重启前后的偏好记录"
+          },
+          {
+            "id": "A-01",
+            "dimension": "aesthetic",
+            "statement": "通勤卡片的内边距为 16vp",
+            "verify": "检查组件树的边界与内边距"
+          },
+          {
+            "id": "A-02",
+            "dimension": "aesthetic",
+            "statement": "卡片站名和到站时间间距为 8vp",
+            "verify": "从布局树取两段文字的坐标"
+          },
+          {
+            "id": "P-01",
+            "dimension": "performance",
+            "statement": "冷启动至可交互时间 ≤ 800ms",
+            "verify": "读取启动性能追踪的首帧时间"
+          },
+          {
+            "id": "P-02",
+            "dimension": "performance",
+            "statement": "滑动 10 秒内丢帧率低于 2%",
+            "verify": "采集滑动期间帧率统计"
+          },
+          {
+            "id": "X-01",
+            "dimension": "accessibility",
+            "statement": "提醒按钮可点击区域至少为 48vp",
+            "verify": "从无障碍树读取交互区域宽高"
+          },
+          {
+            "id": "X-02",
+            "dimension": "accessibility",
+            "statement": "提醒文本对比度至少为 4.5:1",
+            "verify": "测量文字和背景的颜色对比度"
+          }
+        ],
+        "commandId": "freeze-1"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "dwguard_status",
+      "args": {},
+      "expect": {
+        "ok": true
+      }
+    }
+  ],
+  "expect": {
+    "phase": "prereview",
+    "board": {
+      "phase": "prereview"
+    },
+    "files": [
+      ".shared/tasks/spec.json"
+    ]
+  }
+}
