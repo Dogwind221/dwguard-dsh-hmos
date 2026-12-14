@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "dwguard-gpt-hmos",
+  "version": "0.2.0",
+  "description": "在本地鸿蒙工程中管理任务包、对抗预审、DevEco 派发与四维证据验收。",
+  "author": {
+    "name": "Dogwind221"
+  },
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "DwGuard HMOS",
+        "shortDescription": "鸿蒙工程预审与四维验收工作台",
+        "developerName": "Dogwind221",
+        "category": "Developer Tools",
+        "brandColor": "#2856B1",
+        "logo": "./assets/mark.svg",
+        "composerIcon": "./assets/mark.svg",
+        "defaultPrompt": [
+          "查看当前鸿蒙工程的验收进度",
+          "检查本轮任务包还缺哪些证据"
+        ]
+      }
+    }
+  }
+}
