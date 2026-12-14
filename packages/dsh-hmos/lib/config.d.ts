@@ -1,9 +1,10 @@
 /**
- * Plugin configuration and its defensive normalization.
+ * DSH loader-facing configuration schema.
  *
- * The loader validates this schema before `apply` runs, but `apply` also
- * accepts an empty object (a row with no `config:`), so every field is
- * re-defaulted here instead of trusting the argument.
+ * The defaults and normalization live in @dwguard/hmos-core's resolveOptions;
+ * this schemastery schema only validates the dsh row's config block. The two
+ * must stay in lockstep — tests/core-wiring.test.mjs asserts their defaults
+ * resolve to the same options.
  *
  * @module dwguard-dsh-hmos/config
  */
