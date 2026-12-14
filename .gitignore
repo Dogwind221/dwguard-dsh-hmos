@@ -2,6 +2,7 @@ node_modules/
 .scratch/
 .shared/
 artifacts/
+packages/core/lib/
 *.tgz
 *.log
 .DS_Store

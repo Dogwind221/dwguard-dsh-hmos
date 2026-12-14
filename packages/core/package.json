@@ -1,0 +1,29 @@
+{
+  "name": "@dwguard/hmos-core",
+  "version": "0.1.0",
+  "description": "DwGuard HarmonyOS workflow, evidence and acceptance engine",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "lib/",
+    "knowledge/"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./*.js": "./lib/*.js",
+    "./knowledge/*": "./knowledge/*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "5.6.3"
+  }
+}
