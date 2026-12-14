@@ -1,0 +1,6 @@
+node_modules/
+.shared/
+*.log
+*.tgz
+.env
+.scratch/

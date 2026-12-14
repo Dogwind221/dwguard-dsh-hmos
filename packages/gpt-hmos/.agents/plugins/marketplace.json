@@ -1,0 +1,20 @@
+{
+  "name": "dwguard",
+  "interface": {
+    "displayName": "DwGuard · HarmonyOS"
+  },
+  "plugins": [
+    {
+      "name": "dwguard-gpt-hmos",
+      "source": {
+        "source": "local",
+        "path": "./plugins/dwguard-gpt-hmos"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
