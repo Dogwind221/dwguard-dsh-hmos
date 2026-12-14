@@ -7,7 +7,7 @@
 import {
   withCommandIdempotency as coreWithCommandIdempotency,
   type ToolDefinition
-} from '@dwguard/hmos-core';
+} from 'dwguard-hmos-core';
 
 import type { Options } from './config.js';
 import type { PluginContext } from './context.js';

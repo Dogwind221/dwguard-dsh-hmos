@@ -3,7 +3,7 @@
  *
  * @module dwguard-dsh-hmos/host
  */
-import type { HostServices } from '@dwguard/hmos-core';
+import type { HostServices } from 'dwguard-hmos-core';
 import type { PluginContext } from './context.js';
 /** Build the host surface the core tools need from a DSH plugin context. */
 export declare function hostServices(ctx?: PluginContext): HostServices;

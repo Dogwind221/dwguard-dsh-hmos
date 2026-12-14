@@ -8,13 +8,13 @@ All notable changes to this plugin are recorded here. The format follows
 
 ## 1.1.0 — 2026-12-14
 
-Monorepo release: the HarmonyOS engine now lives in the shared `@dwguard/hmos-core@0.1.0` package, the DSH plugin is a thin adapter, and the GPT/MCP adapter plus cross-adapter protocol fixtures live in the same workspace.
+Monorepo release: the HarmonyOS engine now lives in the shared `dwguard-hmos-core@0.1.0` package, the DSH plugin is a thin adapter, and the GPT/MCP adapter plus cross-adapter protocol fixtures live in the same workspace.
 
-English summary: split the plugin into `@dwguard/hmos-core`, `dwguard-dsh-hmos` and `dwguard-gpt-hmos` packages; the DSH adapter now imports core and pins it exactly; tests moved to the packages that own them; protocol fixtures run against both adapters.
+English summary: split the plugin into `dwguard-hmos-core`, `dwguard-dsh-hmos` and `dwguard-gpt-hmos` packages; the DSH adapter now imports core and pins it exactly; tests moved to the packages that own them; protocol fixtures run against both adapters.
 
 ### Added
 
-- `packages/core` — `@dwguard/hmos-core@0.1.0`: host-independent workflow engine (task packs, gates, evidence, rules, design library, `.shared` protocol, 17 tools, knowledge).
+- `packages/core` — `dwguard-hmos-core@0.1.0`: host-independent workflow engine (task packs, gates, evidence, rules, design library, `.shared` protocol, 17 tools, knowledge).
 - `packages/gpt-hmos` — ChatGPT/Codex MCP adapter, bundled against the workspace core.
 - `packages/protocol-tests` — cross-adapter fixtures and a DSH↔GPT writer/reader matrix.
 - Root `verify:release-order` gate: DSH/GPT must pin the exact core version and the core version must be published before a DSH release.
@@ -22,7 +22,7 @@ English summary: split the plugin into `@dwguard/hmos-core`, `dwguard-dsh-hmos` 
 
 ### Changed
 
-- The DSH package now depends on `@dwguard/hmos-core@0.1.0`; core modules and their duplicate source are gone from the plugin (85 packed files instead of 181).
+- The DSH package now depends on `dwguard-hmos-core@0.1.0`; core modules and their duplicate source are gone from the plugin (85 packed files instead of 181).
 - DSH tools are thin wrappers that inject `HostServices` (session cwd + `harmony_ui_tree` bridge); tests use a test-only host shim.
 - Tests are split: core 191, DSH 54, GPT 4, protocol 23 (21 pass + 2 explicit skips).
 - CI runs root workspace scripts; the publish workflow reads versions from `packages/dsh-hmos` and gates on `verify:release-order`.

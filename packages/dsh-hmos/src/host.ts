@@ -4,7 +4,7 @@
  * @module dwguard-dsh-hmos/host
  */
 
-import type { HostServices, ToolRunContext } from '@dwguard/hmos-core';
+import type { HostServices, ToolRunContext } from 'dwguard-hmos-core';
 
 import type { PluginContext } from './context.js';
 import { captureHarmonyUiTree } from './deveco.js';
