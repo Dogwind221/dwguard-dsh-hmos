@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "name": "gate/missing-evidence",
+  "requires": [
+    "dwguard_spec",
+    "dwguard_prereview",
+    "dwguard_dispatch",
+    "dwguard_audit",
+    "dwguard_confirm"
+  ],
+  "calls": [
+    {
+      "tool": "dwguard_spec",
+      "args": {
+        "action": "write",
+        "title": "通勤卡 · 到站提醒",
+        "requirement": "用户希望到达换乘站前收到提醒，在首页看到下一班列车的到站时间。",
+        "spec": "首页展示通勤卡，包含站点名称、下一班列车到站时间和提醒开关，保存在本地。",
+        "criteria": [
+          {
+            "id": "F-01",
+            "dimension": "function",
+            "statement": "点击提醒开关 1 次后状态变为已开启",
+            "verify": "对照点击前后的状态记录"
+          },
+          {
+            "id": "F-02",
+            "dimension": "function",
+            "statement": "重新启动 1 次后仍能读取提醒状态",
+            "verify": "对照重启前后的偏好记录"
+          },
+          {
+            "id": "A-01",
+            "dimension": "aesthetic",
+            "statement": "通勤卡片的内边距为 16vp",
+            "verify": "检查组件树的边界与内边距"
+          },
+          {
+            "id": "A-02",
+            "dimension": "aesthetic",
+            "statement": "卡片站名和到站时间间距为 8vp",
+            "verify": "从布局树取两段文字的坐标"
+          },
+          {
+            "id": "P-01",
+            "dimension": "performance",
+            "statement": "冷启动至可交互时间 ≤ 800ms",
+            "verify": "读取启动性能追踪的首帧时间"
+          },
+          {
+            "id": "P-02",
+            "dimension": "performance",
+            "statement": "滑动 10 秒内丢帧率低于 2%",
+            "verify": "采集滑动期间帧率统计"
+          },
+          {
+            "id": "X-01",
+            "dimension": "accessibility",
+            "statement": "提醒按钮可点击区域至少为 48vp",
+            "verify": "从无障碍树读取交互区域宽高"
+          },
+          {
+            "id": "X-02",
+            "dimension": "accessibility",
+            "statement": "提醒文本对比度至少为 4.5:1",
+            "verify": "测量文字和背景的颜色对比度"
+          }
+        ]
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "dwguard_prereview",
+      "args": {
+        "findings": [],
+        "note": "逐条复核任务包、并发、性能、生命周期与 API 兼容性。"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "dwguard_dispatch",
+      "args": {},
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "dwguard_audit",
+      "args": {
+        "checks": [
+          {
+            "criterionId": "F-01",
+            "result": "pass",
+            "evidence": "开关切换为启用"
+          },
+          {
+            "criterionId": "F-02",
+            "result": "pass",
+            "evidence": "重启后读取到 enabled=true"
+          },
+          {
+            "criterionId": "A-01",
+            "result": "pass",
+            "evidence": "布局树内边距 16vp"
+          },
+          {
+            "criterionId": "A-02",
+            "result": "pass",
+            "evidence": "布局树垂直间距 8vp"
+          },
+          {
+            "criterionId": "P-01",
+            "result": "pass",
+            "evidence": "记录的冷启动耗时 710ms"
+          },
+          {
+            "criterionId": "P-02",
+            "result": "pass",
+            "evidence": "滑动采样丢帧率 1.2%"
+          },
+          {
+            "criterionId": "X-01",
+            "result": "pass",
+            "evidence": "按钮热区 48 × 48vp"
+          },
+          {
+            "criterionId": "X-02",
+            "result": "pass",
+            "evidence": "实测对比度 5.2:1"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false
+      }
+    },
+    {
+      "tool": "dwguard_confirm",
+      "args": {
+        "decision": "accept"
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "expect": {
+    "phase": "rework",
+    "filesAbsent": [
+      ".shared/artifacts/acceptance-report.md"
+    ]
+  }
+}
