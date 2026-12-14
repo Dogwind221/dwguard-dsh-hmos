@@ -4,6 +4,8 @@ All notable changes to this plugin are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+> English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
+
 ## 1.0.9 — 2026-12-06
 
 `dwguard_code` 输出采集加固：临时文件权限、失败清理、stderr 分离与测试稳定性。
@@ -24,6 +26,16 @@ All notable changes to this plugin are recorded here. The format follows
 - `npm test`：242/242（新增 1 例）。
 - 新用例用 Node 自身作为子进程：stdout 只含 `out-line`、stderr 只含 `err-line`，
   进程 close 后 tmpdir 中没有 `dwguard-code-*` 残留。
+
+### English
+
+Hardening for `dwguard_code` output capture.
+
+- Capture files are created with mode `0o600` (previously default `0o666 & umask`); DevEco output may contain prompts and source.
+- On spawn failure (`child.on('error')` or a synchronous spawn throw) the tails stop and the temp files are removed.
+- stdout and stderr are captured separately: stdout stays JSONL, stderr goes back to the job log as `# stderr:`.
+- Tests use deadline polling instead of fixed sleeps; a new `defaultSpawn` case checks stream separation and capture-file cleanup.
+- Verification: 242/242 tests; the new case spawns Node itself and asserts no `dwguard-code-*` leftovers after close.
 
 ## 1.0.8 — 2026-12-06
 
@@ -46,6 +58,14 @@ DevEco Code 的输出。
 - CI：PR #3 / #4 在 ubuntu / macOS / Windows 3/3 通过。
 - PR #4 作者在真实 DevEco CLI（deveco 0.2.5，Windows）上验证：修改前后从 0 字节变为
   3 行 NDJSON，进程正常 exit 0。
+
+### English
+
+Two runtime fixes.
+
+- Bundled skills were missing `source`; `dsh-skill` validates it when the body is first loaded, so the first `skill` call failed with `loaded skill "<name>" source must be a string`. `loadSkills()` now sets `source` for every skill, with regression tests (#2 / #3; affects all 1.0.x).
+- `dwguard_code` on Windows received no output from the DevEco Code CLI (a bun binary that writes nothing when stdout is a pipe): `events.jsonl` stayed header-only and the job hung until `codeTimeoutMinutes`. The executor now points the child's stdout/stderr at temp files and tails them (#4).
+- Verification: 241/241 tests; CI green on ubuntu / macOS / Windows for #3 and #4; the #4 author verified on a real DevEco CLI (deveco 0.2.5, Windows) — 0 bytes before, 3 NDJSON lines and exit 0 after.
 
 ## 1.0.7 — 2026-11-28
 
@@ -72,6 +92,15 @@ DevEco Code 的输出。
 - 修复前实测：无凭据 `GET http://127.0.0.1:52088/dwguard/board` 返回 200 与
   工作区/看板数据；修复后同一请求在无会话凭据时按 401 拒绝（单测覆盖）。
 - `npm test`：238/238。
+
+### English
+
+The board endpoint now enforces DSH access checks: `GET /dwguard/board` calls `ctx.connection.requestRejection` (Host/Origin fence plus browser-session authentication) before serving.
+
+- Unauthenticated or cross-site requests get 401/403; an access-check error fails closed with 403.
+- A composition without a `connection` row answers 503 instead of falling back to the plugin's own allowlist. Standard `web` / `desktop` compositions mount `@deepseek-ai/dsh-client-connection`.
+- The existing Host/Origin, `sec-fetch-site`, loopback/`boardToken` and registered-workspace checks remain as defence in depth.
+- Verification: 238/238 tests; five new security cases (401 / 403 / 503 / 200 and header forwarding). Before the fix an unauthenticated request returned workspace and board data; after it, 401.
 
 ## 1.0.6 — 2026-11-22
 
@@ -108,6 +137,16 @@ DevEco Code 的输出。
 - `npm run verify:publish`：发布闸门通过（`lib/`、`knowledge/`、`preset/` 均在包内）。
 - 外部样本复核见 `docs/1.0.6-external-scan.md`：WindwindLure 33 → 29 条、
   previewProject 0 条、previewProjectTemplate 1 条，误报率 3/34。
+
+### English
+
+Smaller npm package plus scan false-positive fixes.
+
+- Removed `docs/` from the npm package (`files` whitelist): 233 → 179 files, unpacked 3490KB → 1633KB, download 1143KB → 462KB. The docs stay in the repository.
+- `design:guide` / `design:foundations` / `design:search` are now explicitly repository-only dev commands (they depend on the design index under `docs/`).
+- Added `scripts/scan-path.mjs` to scan arbitrary directories, since `dwguard_scan` only accepts workspace paths.
+- Fixed three scan false positives found on real third-party HarmonyOS projects, each with a regression test: `STATE-NESTED-01` no longer reports read-only comparisons as nested assignments; `A11Y-TEXT-001` no longer matches `@Builder bottomButton()` as `Button(`; `PERF-LIST-FOREACH` now checks the actual `List` / `Grid` / `WaterFlow` brace range.
+- Verification: 237/237 tests; `npm pack --dry-run` 179 files / 1633KB; external-sample false-positive rate 3/34.
 
 ## 1.0.5 — 2026-11-22
 
