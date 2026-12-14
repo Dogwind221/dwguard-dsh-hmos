@@ -8,7 +8,7 @@ const guide = JSON.parse(readFileSync(new URL('docs/design-guide/index.json', ro
 const resources = JSON.parse(readFileSync(new URL('docs/design-resources/index.json', root), 'utf8'));
 const foundations = JSON.parse(readFileSync(new URL('docs/design-foundations.json', root), 'utf8'));
 const rubric = readFileSync(new URL('skills/hmos-acceptance-rubric.md', root), 'utf8');
-const ruleCatalog = readFileSync(new URL('src/rules.ts', root), 'utf8');
+const ruleCatalog = readFileSync(new URL('../core/src/rules.ts', root), 'utf8');
 const ruleIds = new Set([...`${rubric}\n${ruleCatalog}`.matchAll(/DW-(?:AES|A11Y|FN|PERF|AGC)-\d+/g)].map((match) => match[0]));
 const guideIds = new Set(guide.entries.map((entry) => entry.id));
 
