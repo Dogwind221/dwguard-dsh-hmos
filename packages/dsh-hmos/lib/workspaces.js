@@ -10,7 +10,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
-import { readTextOrNull, writeTextAtomic } from './util/fs.js';
+import { readTextOrNull, writeTextAtomic } from '@dwguard/hmos-core/util/fs.js';
 const MAX_WORKSPACES = 20;
 const REFRESH_AFTER_MS = 10 * 60 * 1000;
 function dshHome() {

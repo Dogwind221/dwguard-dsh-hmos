@@ -7,23 +7,23 @@ import { after, test } from 'node:test';
 
 process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'dwguard-security-home-'));
 
-import { importDesignPack } from '../lib/design.js';
-import { writeEvidenceBundle } from '../lib/evidence.js';
-import { resolvePaths } from '../lib/paths.js';
-import { parseActualInput } from '../lib/actual.js';
-import { resolveDevicePolicy } from '../lib/device.js';
+import { importDesignPack } from '@dwguard/hmos-core/design.js';
+import { writeEvidenceBundle } from '@dwguard/hmos-core/evidence.js';
+import { resolvePaths } from '@dwguard/hmos-core/paths.js';
+import { parseActualInput } from '@dwguard/hmos-core/actual.js';
+import { resolveDevicePolicy } from '@dwguard/hmos-core/device.js';
 import { withCommandIdempotency } from '../lib/idempotency.js';
-import { recordDimension, readAuditProgress } from '../lib/progress.js';
+import { recordDimension, readAuditProgress } from '@dwguard/hmos-core/progress.js';
 import { resolveOptions } from '../lib/config.js';
-import { nextIndex, readState, updateState } from '../lib/state.js';
-import { gateDelivery, normalizeChecks } from '../lib/review.js';
+import { nextIndex, readState, updateState } from '@dwguard/hmos-core/state.js';
+import { gateDelivery, normalizeChecks } from '@dwguard/hmos-core/review.js';
 import { registerBoardRoute } from '../lib/web.js';
 import { rememberWorkspace } from '../lib/workspaces.js';
-import { readObservation, recordObservation } from '../lib/observation.js';
+import { readObservation, recordObservation } from '@dwguard/hmos-core/observation.js';
 import { quoteShellArg } from '../lib/tools/deveco.js';
-import { decodePng } from '../lib/image.js';
-import { readResponseTextLimited } from '../lib/http.js';
-import { createCachedEmbedder, designEmbeddingIdentity } from '../lib/design.js';
+import { decodePng } from '@dwguard/hmos-core/image.js';
+import { readResponseTextLimited } from '@dwguard/hmos-core/http.js';
+import { createCachedEmbedder, designEmbeddingIdentity } from '@dwguard/hmos-core/design.js';
 import { crc32 } from 'node:zlib';
 
 const dirs = [process.env.DSH_HOME];

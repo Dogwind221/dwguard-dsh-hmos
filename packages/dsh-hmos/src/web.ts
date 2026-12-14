@@ -21,8 +21,8 @@ import { resolve } from 'node:path';
 
 import type { Options } from './config.js';
 import type { PluginContext } from './context.js';
-import { readBoard } from './board.js';
-import { nowIso } from './util/md.js';
+import { readBoard } from '@dwguard/hmos-core/board.js';
+import { nowIso } from '@dwguard/hmos-core/util/md.js';
 import { listWorkspaces, workspaceName } from './workspaces.js';
 
 /** The endpoint the client fetches. */

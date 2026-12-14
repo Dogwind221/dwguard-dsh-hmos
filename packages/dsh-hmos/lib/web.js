@@ -17,8 +17,8 @@
  */
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { readBoard } from './board.js';
-import { nowIso } from './util/md.js';
+import { readBoard } from '@dwguard/hmos-core/board.js';
+import { nowIso } from '@dwguard/hmos-core/util/md.js';
 import { listWorkspaces, workspaceName } from './workspaces.js';
 /** The endpoint the client fetches. */
 export const BOARD_PATH = '/dwguard/board';

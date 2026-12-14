@@ -18,7 +18,7 @@ npm test
 ```
 
 - `npm run build` builds core, DSH and GPT in order.
-- `npm test` runs all workspace suites: core (29), DSH (216), GPT (4) and protocol (21 pass, 2 explicit skips). All must stay green.
+- `npm test` runs all workspace suites: core (191), DSH (56), GPT (4) and protocol (21 pass, 2 explicit skips). All must stay green.
 - `npm run release` and `npm run verify:publish` delegate to `packages/dsh-hmos`.
 - The DSH plugin still commits its built `lib/`; CI rejects a stale `packages/dsh-hmos/lib`.
 
@@ -28,4 +28,4 @@ npm test
 
 ## Status
 
-PR-1 moved the package layout into this workspace; PR-2 wired the DSH adapter to `@dwguard/hmos-core`; PR-3 moved the GPT/MCP adapter into `packages/gpt-hmos`; PR-4 added the first cross-adapter protocol fixtures; PR-5 moved the first pure-core test suite (28 tests) into `packages/core/tests`; PR-6 extends the protocol suite with capability manifests, gate/idempotency/board/schemaVersion fixtures and a DSH↔GPT writer/reader matrix. The remaining 216 DSH/tool tests stay in the adapter, and the core modules there are still re-export shims.
+PR-1 moved the package layout into this workspace; PR-2 wired the DSH adapter to `@dwguard/hmos-core`; PR-3 moved the GPT/MCP adapter into `packages/gpt-hmos`; PR-4 added the first cross-adapter protocol fixtures; PR-5 moved the first pure-core test suite into `packages/core/tests`; PR-6 extended the protocol suite; PR-7 documented the release order; PR-8 pointed CI at the workspace. PR-9 moves the remaining tool-level tests to core's `HostServices` (test-only) harness and removes the adapter's core-module re-export shims: core holds **191** tests and the DSH package keeps **56** host/apply/skills/security/release tests.
