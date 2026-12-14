@@ -20,26 +20,19 @@ function marketCompatible(host, manifest = pkg) {
   return true;
 }
 
-test('0.9.1 manifest verdicts match the real host gate/market matrix', () => {
-  assert.equal(marketCompatible('0.2.1-rc.5'), true);
-  assert.equal(marketCompatible('0.2.2-rc.1'), true);
-  assert.equal(marketCompatible('0.1.2'), false);
+test('1.0.10 manifest accepts the DSH 0.3 line and rejects the old and next lines', () => {
+  assert.equal(marketCompatible('0.3.0-rc.2'), true);
+  assert.equal(marketCompatible('0.3.0'), true);
+  assert.equal(marketCompatible('0.3.1'), true);
   assert.equal(marketCompatible('0.3.0-rc.1'), false);
+  assert.equal(marketCompatible('0.2.2-rc.1'), false);
+  assert.equal(marketCompatible('0.4.0'), false);
 });
 
-test('old exact dsh-tools pin is incompatible on 0.2.2-rc.1', () => {
-  const old = { ...pkg, peerDependencies: { ...pkg.peerDependencies, '@deepseek-ai/dsh-tools': '0.2.1-rc.5' } };
-  assert.equal(marketCompatible('0.2.2-rc.1', old), false);
-});
-
-test('the caret is stricter than a handwritten <0.3.0 peer range', () => {
-  const handwritten = { ...pkg, peerDependencies: { ...pkg.peerDependencies, '@deepseek-ai/dsh-tools': '>=0.2.1-rc.5 <0.3.0' } };
-  assert.equal(marketCompatible('0.3.0-rc.1', handwritten), true);
-  assert.equal(marketCompatible('0.3.0-rc.1'), false);
-});
-
-test('the 0.2.2 peer pair is declared as a union, not a 4.0/3.18-only pin', () => {
-  assert.match(pkg.peerDependencies['@deepseek-ai/cordis'], /~4\.0\.5 \|\| ~4\.1\.0/);
-  assert.match(pkg.peerDependencies['@deepseek-ai/schemastery'], /~3\.18\.5 \|\| ~3\.19\.0/);
-  assert.equal(pkg.devDependencies['@deepseek-ai/dsh-tools'], '0.2.2-rc.1');
+test('the DSH 0.3 peer and dev declarations are aligned', () => {
+  assert.equal(pkg.engines.dsh, '^0.3.0-rc.2');
+  assert.match(pkg.peerDependencies['@deepseek-ai/cordis'], /~4\.2\.0/);
+  assert.match(pkg.peerDependencies['@deepseek-ai/schemastery'], /~3\.20\.0/);
+  assert.equal(pkg.peerDependencies['@deepseek-ai/dsh-tools'], '^0.3.0-rc.2');
+  assert.equal(pkg.devDependencies['@deepseek-ai/dsh-tools'], '0.3.0-rc.2');
 });

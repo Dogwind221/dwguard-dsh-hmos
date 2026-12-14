@@ -288,21 +288,24 @@ test('P0-6: board route is loopback/token gated and only accepts registered work
   const other = await workspace();
   await rememberWorkspace(cwd, now);
   let handler;
+  let route;
   const ctx = {
     get: (name) =>
       name === 'webServer'
         ? {
-            register: (route) => {
-              handler = route.handler;
+            register: (registered) => {
+              route = registered;
+              handler = registered.handler;
               return () => {};
             }
           }
-        : { requestRejection: () => undefined },
+        : undefined,
     effect: () => {},
     logger: {}
   };
   registerBoardRoute(ctx, resolveOptions({ boardToken: '' }));
   assert.equal(typeof handler, 'function');
+  assert.equal(route.auth, 'required', 'board route must opt into DSH WebServer authentication');
 
   const call = async (url, headers = {}, options = {}) => {
     const response = {
@@ -339,44 +342,46 @@ test('P0-6: board route is loopback/token gated and only accepts registered work
     get: (name) =>
       name === 'webServer'
         ? {
-            register: (route) => {
-              handler = route.handler;
+            register: (registered) => {
+              route = registered;
+              handler = registered.handler;
               return () => {};
             }
           }
-        : { requestRejection: () => undefined },
+        : undefined,
     effect: () => {},
     logger: {}
   };
   registerBoardRoute(tokenCtx, resolveOptions({ boardToken: 'secret' }));
+  assert.equal(route.auth, 'required');
   assert.equal((await call('/dwguard/board', { host: '10.0.0.5:56100' })).status, 403);
   assert.equal((await call('/dwguard/board', { host: '10.0.0.5:56100', 'x-dwguard-token': 'secret' })).status, 200);
 });
 
-test('1.0.7: board route requires the DSH Connection access check', async () => {
+test('1.0.10: board route uses WebServer auth: required without Connection.requestRejection', async () => {
   const cwd = await workspace();
   await rememberWorkspace(cwd, now);
 
   let handler;
-  let seenHeaders;
-  const mountWith = (connection) => {
-    const ctx = {
-      get: (name) => {
-        if (name === 'webServer') {
-          return {
-            register: (route) => {
-              handler = route.handler;
+  let route;
+  const ctx = {
+    get: (name) =>
+      name === 'webServer'
+        ? {
+            register: (registered) => {
+              route = registered;
+              handler = registered.handler;
               return () => {};
             }
-          };
-        }
-        return name === 'connection' ? connection : undefined;
-      },
-      effect: () => {},
-      logger: { warn: () => {} }
-    };
-    registerBoardRoute(ctx, resolveOptions({ boardToken: '' }));
+          }
+        : undefined,
+    effect: () => {},
+    logger: { warn: () => {} }
   };
+  registerBoardRoute(ctx, resolveOptions({ boardToken: '' }));
+  assert.equal(typeof handler, 'function');
+  assert.equal(route.auth, 'required');
+
   const call = async (headers = {}) => {
     const response = {
       status: 0,
@@ -395,36 +400,12 @@ test('1.0.7: board route requires the DSH Connection access check', async () => 
     return { status: response.status, body: response.body ? JSON.parse(response.body) : null };
   };
 
-  mountWith(undefined);
-  const missing = await call();
-  assert.equal(missing.status, 503, 'a composition without Connection must fail closed');
-  assert.match(missing.body.error, /access check unavailable/);
-
-  mountWith({
-    requestRejection(request) {
-      seenHeaders = request.headers;
-      return 401;
-    }
-  });
-  const anonymous = await call();
-  assert.equal(anonymous.status, 401);
-  assert.match(anonymous.body.error, /authentication/);
-  assert.equal(seenHeaders.host, '127.0.0.1:56100', 'Connection must see the request headers');
-
-  mountWith({ requestRejection: () => 403 });
-  assert.equal((await call()).status, 403);
-
-  mountWith({
-    requestRejection: () => {
-      throw new Error('connection down');
-    }
-  });
-  assert.equal((await call()).status, 403, 'an access-check error must fail closed');
-
-  mountWith({ requestRejection: () => undefined });
-  const admitted = await call({ cookie: 'dsh-session=ok' });
+  // WebServer admits the request before calling the handler; there is no
+  // Connection service or legacy requestRejection branch to consult.
+  const admitted = await call();
   assert.equal(admitted.status, 200);
   assert.equal(admitted.body.workspaces[0].id, admitted.body.active);
+  assert.equal((await call({ host: 'evil.example' })).status, 403, 'defense-in-depth host check remains');
 });
 
 test('0.8.6: PNG decoder rejects oversized dimensions before inflate', () => {

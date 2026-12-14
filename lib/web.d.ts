@@ -4,9 +4,10 @@
  * `dsh-host-webserver` exposes a named-route registry; this module claims one
  * exact path and answers the Web client with the same projection the tools
  * derive from `.shared/`. It never writes, refuses cross-site callers, and
- * requires the DSH Connection browser-session admission: the carrier itself
- * owns no authentication, so a route that skips `ctx.connection.requestRejection`
- * is reachable by any page the user's browser happens to have open.
+ * relies on the WebServer's required route admission (`auth: 'required'`) for
+ * browser-session authentication. DSH 0.3 removed the old
+ * `ctx.connection.requestRejection` helper; the route is denied by the
+ * WebServer before this handler runs unless a valid Peer is admitted.
  *
  * The row may mount before the web server does, so registration goes through
  * `ctx.inject(['webServer'])` when the service is not there yet — the same

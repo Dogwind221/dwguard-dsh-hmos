@@ -6,7 +6,7 @@
  * SDK types package). The shapes are taken from the shipped `.d.ts` of
  * `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-skill` and
  * `@deepseek-ai/dsh-system-prompt`, and were re-checked against the built
- * `lib/index.js` of dsh 0.2.1-rc.5 (the version that actually loads it).
+ * `lib/index.js` of dsh 0.3.0-rc.2 (the version that actually loads it).
  *
  * @module dwguard-dsh-hmos/dsh
  */

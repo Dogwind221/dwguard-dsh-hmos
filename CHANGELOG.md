@@ -6,6 +6,29 @@ All notable changes to this plugin are recorded here. The format follows
 
 > English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
 
+## 1.0.10 — 2026-12-14
+
+兼容 DSH `0.3.0-rc.2`：看板路由改用 DSH WebServer 的 `auth: 'required'` 准入，
+移除对已删除的 `ctx.connection.requestRejection` 的依赖；引擎与 peer 依赖切到 0.3 线。
+
+### Changed
+
+- `GET /dwguard/board` 通过 `webServer.register({ auth: 'required' })` 声明认证要求；
+  不再查询 `connection.requestRejection`。DSH 0.3 在 WebServer 层完成 Host/Origin 围栏和
+  浏览器会话认证后才调用 handler；handler 仍保留 loopback / `boardToken` / 已登记 workspace
+  的纵深防御检查。
+- `engines.dsh` 从 `>=0.2.1-rc.0 <0.3.0` 改为 `^0.3.0-rc.2`；不再声明 0.2.x 兼容。
+- `peerDependencies` / `devDependencies` 对齐 0.3 线：`@deepseek-ai/dsh-tools@^0.3.0-rc.2`、
+  `@deepseek-ai/cordis@~4.2.0`、`@deepseek-ai/schemastery@~3.20.0`。
+- 安装文档的 DSH 版本示例更新为 `0.3.0-rc.2`。
+
+### Verification
+
+- `npm run typecheck`：通过；`npm test`：240/240。
+- 隔离 DSH `0.3.0-rc.2` web profile：`GET /dwguard/board` 返回 200 JSON；
+  built `lib/index.js` 的 apply 冒烟确认注册 17 个工具、4 个 skill、1 个系统提示词 section，
+  路由声明 `auth: 'required'`。
+
 ## 1.0.9 — 2026-12-06
 
 `dwguard_code` 输出采集加固：临时文件权限、失败清理、stderr 分离与测试稳定性。
@@ -1412,4 +1435,3 @@ First working loop.
   knowledge sediment, status derivation from artifacts.
 - Three skills (`dwguard-hmos`, `hmos-acceptance-rubric`, `hmos-audit-playbook`).
 - Right-sidebar board entry `DshHoms` with the live flow map.
-
