@@ -13,9 +13,18 @@ This monorepo contains two publishable packages and one private package:
 **Core first, then the DSH adapter. Never publish the DSH adapter while the core version it depends on is unpublished.**
 
 1. **Core**
-   - Bump `packages/core/package.json` version.
+   - Bump `packages/core/package.json` version and keep the DSH/GPT pins exact (`verify:release-order` checks them).
    - `npm test -w @dwguard/hmos-core` and `npm run build -w @dwguard/hmos-core`.
-   - Publish `@dwguard/hmos-core@<version>` (`npm publish -w @dwguard/hmos-core --access public --provenance`).
+   - **First publish of a new package cannot use OIDC:** npm requires the package to exist before a trusted publisher can be configured. For `@dwguard/hmos-core@0.1.0`, authenticate locally and publish once:
+     ```powershell
+     npm login
+     npm publish -w @dwguard/hmos-core --access public
+     ```
+   - Then configure the trusted publisher for `publish-core.yml` on npmjs.com (Package → Settings → Trusted Publisher), or:
+     ```powershell
+     npm trust github @dwguard/hmos-core --file publish-core.yml --repo Dogwind221/dwguard-dsh-hmos --allow-publish
+     ```
+   - Future core releases: bump the version and tag `core-v<version>`; `.github/workflows/publish-core.yml` publishes via OIDC.
    - Verify `npm view @dwguard/hmos-core@<version> version` succeeds.
 2. **DSH adapter**
    - Set `packages/dsh-hmos/package.json`'s `@dwguard/hmos-core` dependency to the exact core version just published (currently `0.1.0`; policy is exact pins).
