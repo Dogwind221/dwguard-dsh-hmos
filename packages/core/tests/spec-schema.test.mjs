@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createSpecTool } from '../lib/tools/spec.js';
+import { createSpecTool } from './tool-shim.mjs';
 import { resolveOptions } from '../lib/config.js';
 
 test('spec rejects an unsupported schemaVersion before writing', async () => {
