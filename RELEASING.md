@@ -32,12 +32,12 @@ npm run verify:release-order
 
 Set `RELEASE_ORDER_SKIP_NETWORK=1` to check only the local version/pin consistency when offline.
 
-## CI workflow status
+## CI workflow
 
-The workflow files still use the pre-monorepo paths and are kept green by the root `scripts/verify-publish.mjs` shim. Updating `.github/workflows/*.yml` requires a token with the GitHub `workflow` scope:
+The workflows run their commands at the repository root (workspace scripts) and check `packages/dsh-hmos/lib` plus the GPT dist for staleness. The `Publish npm` workflow also runs `verify:release-order` before publishing, so it refuses to release the DSH adapter while the pinned core version is not on npm. Updating `.github/workflows/*.yml` requires a token with the GitHub `workflow` scope:
 
 ```powershell
 gh auth refresh -s workflow
 ```
 
-Once available, update both workflows to run the root workspace scripts (`npm ci`, `npm run typecheck`, `npm run build`, `npm test`, `npm run verify:publish`), check `packages/dsh-hmos/lib` for staleness, and publish with `npm publish -w dwguard-dsh-hmos`. Core's npm trusted-publisher configuration must be added before core can publish via OIDC.
+Core's npm trusted-publisher configuration must be added before core can publish via OIDC.
