@@ -593,7 +593,7 @@ triplefold). In matrix mode every `dwguard_audit` check must carry `device` +
 npm install       # typescript, @types/node, @deepseek-ai/dsh-tools, @deepseek-ai/schemastery
 npm run typecheck
 npm run build
-npm test          # 191 tests (scripts/preflight.mjs checks the host test deps first)
+npm test          # 56 host/adapter tests; core has 191 in packages/core/tests
 node scripts/release.mjs --bump=patch --dry-run
 ```
 
