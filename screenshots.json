@@ -1,6 +1,6 @@
 [
-  "packages/dsh-hmos/docs/flow-live-bilingual.png",
-  "packages/dsh-hmos/docs/flow-wide-bilingual.png",
-  "packages/dsh-hmos/docs/flow-empty-bilingual.png",
-  "packages/dsh-hmos/docs/flow-narrow-bilingual.png"
+  "plugins/dwguard-dsh-hmos/docs/flow-live-bilingual.png",
+  "plugins/dwguard-dsh-hmos/docs/flow-wide-bilingual.png",
+  "plugins/dwguard-dsh-hmos/docs/flow-empty-bilingual.png",
+  "plugins/dwguard-dsh-hmos/docs/flow-narrow-bilingual.png"
 ]

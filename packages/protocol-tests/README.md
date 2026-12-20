@@ -2,8 +2,8 @@
 
 Cross-adapter protocol fixtures for DwGuard. Each fixture runs against:
 
-- **DSH** — the adapter tools in `packages/dsh-hmos/lib`, with a DSH-style `exec.agent.session.header.cwd`;
-- **GPT/MCP** — the built stdio server in `packages/gpt-hmos/plugins/dwguard-gpt-hmos/dist/server.mjs`.
+- **DSH** — the adapter tools in `plugins/dwguard-dsh-hmos/lib`, with a DSH-style `exec.agent.session.header.cwd`;
+- **GPT/MCP** — the built stdio server in `plugins/dwguard-gpt-hmos/dist/server.mjs`.
 
 ## Run
 

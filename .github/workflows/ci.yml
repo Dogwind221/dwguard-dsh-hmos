@@ -35,7 +35,7 @@ jobs:
       - name: Build committed lib
         run: npm run build
       - name: Reject stale committed lib
-        run: git diff --exit-code -- packages/dsh-hmos/lib packages/gpt-hmos/plugins/dwguard-gpt-hmos/dist
+        run: git diff --exit-code -- plugins/dwguard-dsh-hmos/lib plugins/dwguard-gpt-hmos/dist
       - name: Test
         run: npm test
       - name: Verify packed DevEco, core, CLI and MCP server

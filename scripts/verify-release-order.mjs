@@ -16,8 +16,8 @@ const driver = readJson('packages/deveco/package.json');
 if (core.dependencies?.[driver.name] !== driver.version) {
   throw Error('Core must pin ' + driver.name + '@' + driver.version);
 }
-const dsh = readJson('packages/dsh-hmos/package.json');
-const gpt = readJson('packages/gpt-hmos/package.json');
+const dsh = readJson('plugins/dwguard-dsh-hmos/package.json');
+const gpt = readJson('plugins/dwguard-gpt-hmos/package.json');
 const cli = readJson('packages/cli/package.json');
 const mcp = readJson('packages/mcp-server/package.json');
 for (const [consumer, dep] of [[dsh,cli],[cli,driver],[gpt,mcp],[mcp,core]]) {
@@ -28,12 +28,12 @@ for (const [consumer, dep] of [[dsh,cli],[cli,driver],[gpt,mcp],[mcp,core]]) {
 const pin = dsh.dependencies?.['dwguard-hmos-core'];
 
 if (pin !== core.version) {
-  console.error(`release-order: packages/dsh-hmos must pin dwguard-hmos-core exactly; pin=${pin} core=${core.version}`);
+  console.error(`release-order: plugins/dwguard-dsh-hmos must pin dwguard-hmos-core exactly; pin=${pin} core=${core.version}`);
   process.exit(1);
 }
 const gptPin = gpt.dependencies?.['dwguard-hmos-core'];
 if (gptPin !== core.version) {
-  console.error(`release-order: packages/gpt-hmos must pin dwguard-hmos-core exactly; pin=${gptPin} core=${core.version}`);
+  console.error(`release-order: plugins/dwguard-gpt-hmos must pin dwguard-hmos-core exactly; pin=${gptPin} core=${core.version}`);
   process.exit(1);
 }
 

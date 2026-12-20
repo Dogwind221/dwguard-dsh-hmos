@@ -7,3 +7,7 @@ packages/core/lib/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated from the root knowledge library
+/packages/core/knowledge/
+/plugins/dwguard-dsh-hmos/knowledge/

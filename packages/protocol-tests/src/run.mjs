@@ -8,9 +8,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '..', '..', '..');
-const DSH = join(REPO, 'packages', 'dsh-hmos', 'lib');
+const DSH = join(REPO, 'plugins', 'dwguard-dsh-hmos', 'lib');
 const CORE = join(REPO, 'packages', 'core', 'lib');
-const GPT_SERVER = join(REPO, 'packages', 'gpt-hmos', 'plugins', 'dwguard-gpt-hmos', 'dist', 'server.mjs');
+const GPT_SERVER = join(REPO, 'plugins', 'dwguard-gpt-hmos', 'dist', 'server.mjs');
 
 const TOOL_FILES = {
   dwguard_aesthetic: ['aesthetic', 'createAestheticTool'],

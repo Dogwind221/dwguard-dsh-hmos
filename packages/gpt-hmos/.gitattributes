@@ -1,5 +1,0 @@
-* text=auto eol=lf
-*.png binary
-*.url text eol=crlf
-plugins/*/dist/* linguist-generated=true
-plugins/*/knowledge/* linguist-generated=true

@@ -8,18 +8,20 @@
     "node": ">=20"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "plugins/*"
   ],
   "scripts": {
     "build": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm run build -w dwguard-dsh-hmos && npm run build -w dwguard-gpt-hmos",
     "typecheck": "npm run typecheck -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm run typecheck -w dwguard-hmos-core && npm run typecheck -w dwguard-dsh-hmos",
-    "test": "npm run test -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm test -w dwguard-hmos-core && npm test -w dwguard-hmos-cli && npm test -w dwguard-hmos-mcp && npm test -w dwguard-dsh-hmos && npm test -w dwguard-gpt-hmos && npm test -w dwguard-protocol-tests",
+    "test": "npm run test -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm test -w dwguard-hmos-core && npm test -w dwguard-hmos-cli && npm test -w dwguard-hmos-mcp && npm test -w dwguard-dsh-hmos && npm test -w dwguard-gpt-hmos && npm test -w dwguard-protocol-tests && npm run verify:layout",
     "verify:publish": "npm run verify:publish -w dwguard-dsh-hmos",
     "verify:release-order": "node scripts/verify-release-order.mjs",
     "release": "npm run release -w dwguard-dsh-hmos",
     "doctor": "node packages/cli/bin/cli.mjs doctor",
-    "pack:gpt": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm run pack:npm -w dwguard-gpt-hmos && node packages/gpt-hmos/scripts/pack-zip.mjs && npm run test:directory -w dwguard-gpt-hmos",
-    "verify:gpt": "npm run pack:gpt && npm run test:interop -w dwguard-gpt-hmos && node packages/gpt-hmos/tests/artifacts.mjs",
-    "verify:toolchain": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && node scripts/verify-toolchain.mjs"
+    "pack:gpt": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm run pack:npm -w dwguard-gpt-hmos && node plugins/dwguard-gpt-hmos/scripts/pack-zip.mjs && npm run test:directory -w dwguard-gpt-hmos",
+    "verify:gpt": "npm run pack:gpt && npm run test:interop -w dwguard-gpt-hmos && node plugins/dwguard-gpt-hmos/tests/artifacts.mjs",
+    "verify:toolchain": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && node scripts/verify-toolchain.mjs",
+    "verify:layout": "node --test tests/layout.test.mjs"
   }
 }

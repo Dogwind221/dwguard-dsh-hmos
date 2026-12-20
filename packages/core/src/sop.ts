@@ -59,6 +59,9 @@ function readJson<T>(relative: string): T {
 /** Load the bundled library once. */
 export function loadKnowledgeLibrary(): KnowledgeLibrary {
   if (cached !== undefined) return cached;
+  // The desktop bundle must work from a clean checkout without package-local JSON.
+  const embedded = (import.meta as ImportMeta & { dwguardKnowledge?: KnowledgeLibrary }).dwguardKnowledge;
+  if (embedded) return cached = embedded;
   const engineering = readJson<EngineeringData>('../knowledge/engineering.json');
   const sops = readJson<SopData>('../knowledge/sops.json');
   cached = { entries: engineering.entries, sops: sops.sops };

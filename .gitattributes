@@ -3,3 +3,5 @@
 *.jpg binary
 *.jpeg binary
 *.gif binary
+
+*.url text eol=crlf
