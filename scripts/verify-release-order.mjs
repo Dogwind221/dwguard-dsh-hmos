@@ -12,6 +12,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const readJson = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
 const core = readJson('packages/core/package.json');
+const driver = readJson('packages/deveco/package.json');
+if (core.dependencies?.[driver.name] !== driver.version) {
+  throw Error('Core must pin ' + driver.name + '@' + driver.version);
+}
 const dsh = readJson('packages/dsh-hmos/package.json');
 const gpt = readJson('packages/gpt-hmos/package.json');
 const pin = dsh.dependencies?.['dwguard-hmos-core'];
@@ -27,18 +31,18 @@ if (gptPin !== core.version) {
 }
 
 if (process.env.RELEASE_ORDER_SKIP_NETWORK === '1') {
-  console.log(`release-order: local pins match ${core.name}@${core.version} (network check skipped)`);
+  console.log(`release-order: local pins match ${driver.name}@${driver.version} and ${core.name}@${core.version} (network check skipped)`);
   process.exit(0);
 }
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const result = spawnSync(npm, ['view', `${core.name}@${core.version}`, 'version'], {
-  encoding: 'utf8',
-  shell: process.platform === 'win32'
-});
-if (result.status !== 0 || result.stdout.trim() !== core.version) {
-  console.error(`release-order: ${core.name}@${core.version} is not published yet; publish core before the DSH adapter.`);
-  if (result.stderr) console.error(result.stderr.trim());
-  process.exit(1);
+for (const target of [driver, core]) {
+  const result = spawnSync(npm, ['view', target.name + '@' + target.version, 'version'], {
+    encoding: 'utf8', shell: process.platform === 'win32'
+  });
+  if (result.status !== 0 || result.stdout.trim() !== target.version) {
+    console.error('Cannot confirm ' + target.name + '@' + target.version + ' on npm. Release DevEco, then core, then DSH.');
+    process.exit(1);
+  }
+  console.log('Verified npm version', target.name, target.version);
 }
-console.log(`release-order: ${core.name}@${core.version} is published; DSH pin matches; safe to release the adapter.`);

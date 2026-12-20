@@ -54,6 +54,11 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
             echo "$NAME@$VERSION is not published yet — publishing."
           fi
+      - name: Verify published DevEco dependency
+        if: steps.check.outputs.published != 'true'
+        run: |
+          VERSION=$(node -p "require('./packages/deveco/package.json').version")
+          test "$(npm view "dwguard-hmos-deveco@$VERSION" version)" = "$VERSION"
       - name: Publish
         if: steps.check.outputs.published != 'true'
         run: npm publish -w dwguard-hmos-core --provenance --access public

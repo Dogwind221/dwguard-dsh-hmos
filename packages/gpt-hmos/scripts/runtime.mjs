@@ -16,6 +16,10 @@ export async function verifyCore() {
   const json = async path => JSON.parse(await readFile(path, 'utf8'));
   const core = await json(join(root, '../core/package.json'));
   const expected = await realpath(join(root, '../core/lib/index.js'));
+  const fromCore = createRequire(join(root, '../core/package.json'));
+  const driver = await json(join(root, '../deveco/package.json'));
+  assert.equal(core.dependencies[driver.name], driver.version);
+  assert.equal(await realpath(fromCore.resolve(driver.name)), await realpath(join(root, '../deveco/lib/index.js')));
   for (const adapter of ['dsh-hmos', 'gpt-hmos']) {
     const manifest = join(root, '..', adapter, 'package.json');
     const dep = (await json(manifest)).dependencies[core.name];

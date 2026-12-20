@@ -16,10 +16,10 @@ console.log(result.summary)
 
 ## 维护边界
 
-- 17 个工具工厂共用纯 TypeScript 接口，运行期仅依赖 Node 内置模块。宿主提供 workspace，可选注入 captureUiTree。插件注册、UI 路由、会话目录查找及 SDK 依赖留在对应适配器。
+- 17 个工具工厂共用纯 TypeScript 接口，运行期依赖 Node 内置模块和工作区工具链 `dwguard-hmos-deveco`。宿主提供 workspace，可选注入 captureUiTree。插件注册、UI 路由、会话目录查找及 SDK 依赖留在对应适配器。
 - src/paths.ts、src/rules.ts、src/review.ts、src/tools/ 和 knowledge 是协议路径、规则、判定、执行及语料的维护入口。请只在这里改业务逻辑。
 - 执行方决定暴露哪些命令。code 和 deveco 可触发本地进程，不默认授权给 GPT 服务。
-- 本仓库位于 monorepo 的 `packages/core`；DSH 在 `packages/dsh-hmos`、GPT 在 `packages/gpt-hmos`，都通过 workspace 依赖 `dwguard-hmos-core` 联调。构建 GPT 时会检查两个适配器使用相同的本地核心。版本变更时请同步两个精确依赖和根锁文件，按[发布说明](../../RELEASING.md)先发布核心。
+- 本仓库位于 monorepo 的 `packages/core`；DSH 在 `packages/dsh-hmos`、GPT 在 `packages/gpt-hmos`，都通过 workspace 依赖 `dwguard-hmos-core` 联调。构建 GPT 时会检查两个适配器使用相同的本地核心。版本变更时请同步两个精确依赖和根锁文件，按[发布说明](../../RELEASING.md)先发布工具链，再发布核心。
 
 ## 回归验证
 

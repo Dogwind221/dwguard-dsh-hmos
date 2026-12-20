@@ -58,6 +58,6 @@ for (const file of Object.keys({ ...server.metafile.inputs, ...app.metafile.inpu
 }
 const core = dirname(dirname(fileURLToPath(import.meta.resolve('dwguard-hmos-core'))));
 const coreLicense = await readFile(resolve(core, 'LICENSE'), 'utf8');
-await writeFile(plugin + '/THIRD-PARTY.txt', ['dwguard-hmos-core\n' + coreLicense, ...[...licenses.values()].sort()].join('\n\n'));
+await writeFile(plugin + '/THIRD-PARTY.txt', ['dwguard-hmos-core\n' + coreLicense, 'dwguard-hmos-deveco\n' + await readFile(resolve(core,'../deveco/LICENSE'),'utf8'), ...[...licenses.values()].sort()].join('\n\n'));
 console.log((directory ? 'Directory' : 'Desktop') + ' bundle ready · ' + pkg.version);
 if (directory) await writeFile('.scratch/directory/latest.txt', resolve(plugin));

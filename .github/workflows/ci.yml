@@ -38,6 +38,8 @@ jobs:
         run: git diff --exit-code -- packages/dsh-hmos/lib packages/gpt-hmos/plugins/dwguard-gpt-hmos/dist
       - name: Test
         run: npm test
+      - name: Install and verify packed DevEco and core offline
+        run: npm run verify:toolchain
       - name: Verify GPT desktop, npm and directory artifacts
         run: npm run verify:gpt
       - name: Verify npm pack contents
