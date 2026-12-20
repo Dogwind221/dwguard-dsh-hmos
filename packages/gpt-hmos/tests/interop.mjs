@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 import { clientFor, temp, pack, review, checks, fixture } from './support.mjs';
 const dsh=process.env.DWG_DSH_DIR ?? resolve('../dsh-hmos');
 const load = path => import(pathToFileURL(resolve(dsh,'lib',path)).href);
-test('two-way DSH/MCP handoff · identical strict fail and pass outcomes', async t=>{
+for (const [surface,entry] of [['GPT',undefined],['generic MCP',resolve('../mcp-server/bin/mcp.mjs')]]) {
+test('two-way DSH/'+surface+' handoff · identical strict fail and pass outcomes', async t=>{
   process.env.DSH_HOME=await temp(t);
   const options=(await load('config.js')).resolveOptions({deviceMode:'single'});
   const tools={};
@@ -19,7 +20,7 @@ test('two-way DSH/MCP handoff · identical strict fail and pass outcomes', async
   for (const first of ['dsh','gpt']) {
     const cwd=await temp(t);
     const run=(name,args={})=>tools[name].execute(args,{agent:{session:{header:{cwd}}},signal:new AbortController().signal});
-    const m=await clientFor(cwd); t.after(m.close);
+    const m=await clientFor(cwd,null,entry); t.after(m.close);
     const gpt=async(name,args={})=>(await m.call(name,args)).structuredContent;
     const [writer,reader]=first==='dsh'?[run,gpt]:[gpt,run];
     assert.equal((await writer('spec',pack)).ok,true);
@@ -36,8 +37,10 @@ test('two-way DSH/MCP handoff · identical strict fail and pass outcomes', async
     gates.push(await gate(2));
     assert.match((await writer('status')).summary,/验收通过/);
     assert.equal((await writer('confirm',{decision:'accept'})).ok,true);
-    assert.equal((await m.board()).phase,'confirmed');
+    if (surface === 'GPT') assert.equal((await m.board()).phase,'confirmed');
+    else assert.equal((await gpt('status')).ok,true);
     reports.push(gates);
   }
   assert.deepEqual(reports[0],reports[1]);
 });
+}

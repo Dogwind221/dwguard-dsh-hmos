@@ -20,7 +20,10 @@ export async function verifyCore() {
   const driver = await json(join(root, '../deveco/package.json'));
   assert.equal(core.dependencies[driver.name], driver.version);
   assert.equal(await realpath(fromCore.resolve(driver.name)), await realpath(join(root, '../deveco/lib/index.js')));
-  for (const adapter of ['dsh-hmos', 'gpt-hmos']) {
+  const mcp = await json(join(root, '../mcp-server/package.json'));
+  assert.equal((await json(join(root, 'package.json'))).dependencies[mcp.name], mcp.version);
+  assert.equal(await realpath(createRequire(import.meta.url).resolve(mcp.name)), await realpath(join(root,'../mcp-server/src/index.mjs')));
+  for (const adapter of ['dsh-hmos', 'gpt-hmos', 'mcp-server']) {
     const manifest = join(root, '..', adapter, 'package.json');
     const dep = (await json(manifest)).dependencies[core.name];
     const entry = await realpath(createRequire(manifest).resolve(core.name));

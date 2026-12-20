@@ -57,7 +57,9 @@ for (const file of Object.keys({ ...server.metafile.inputs, ...app.metafile.inpu
   licenses.set(folder, meta.name + '@' + meta.version + ' · ' + meta.license + '\n' + (license ?? ''));
 }
 const core = dirname(dirname(fileURLToPath(import.meta.resolve('dwguard-hmos-core'))));
-const coreLicense = await readFile(resolve(core, 'LICENSE'), 'utf8');
-await writeFile(plugin + '/THIRD-PARTY.txt', ['dwguard-hmos-core\n' + coreLicense, 'dwguard-hmos-deveco\n' + await readFile(resolve(core,'../deveco/LICENSE'),'utf8'), ...[...licenses.values()].sort()].join('\n\n'));
+const localLicenses = await Promise.all([
+  ['dwguard-hmos-mcp','mcp-server'], ['dwguard-hmos-core','core'], ['dwguard-hmos-deveco','deveco']
+].map(async ([name,dir]) => name + '\n' + await readFile(resolve(core,'..',dir,'LICENSE'),'utf8')));
+await writeFile(plugin + '/THIRD-PARTY.txt', [...localLicenses, ...[...licenses.values()].sort()].join('\n\n'));
 console.log((directory ? 'Directory' : 'Desktop') + ' bundle ready · ' + pkg.version);
 if (directory) await writeFile('.scratch/directory/latest.txt', resolve(plugin));

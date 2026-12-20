@@ -76,7 +76,7 @@ const ACTIONS = [
   'stability'
 ] as const;
 
-import { deviceArgs, hdcShellArgs, layoutArgs, planPipeline, screenshotArgs } from 'dwguard-hmos-deveco/device.js';
+import { deviceArgs, extractJsonText, hdcShellArgs, layoutArgs, planPipeline, screenshotArgs } from 'dwguard-hmos-deveco/device.js';
 import { defaultStart, defaultStop, pidAlive, resolveBinary, spawnRunner,
   type BackgroundDeps, type DevecoRun, type DevecoRunner } from 'dwguard-hmos-deveco/runner.js';
 export { localLaunch, quoteShellArg, type BackgroundDeps, type DevecoRun, type DevecoRunner } from 'dwguard-hmos-deveco/runner.js';
@@ -116,24 +116,6 @@ function stopBackgroundLogGuard(index: number): void {
 function tail(text: string, lines = 40): string {
   const split = text.trimEnd().split('\n');
   return split.slice(-lines).join('\n');
-}
-
-/** `devecocli` may append a docs-update notice to stdout; extract the JSON body. */
-function extractJsonText(text: string): string | null {
-  text = text.replace(/\x1b\[[0-9;]*m/g, '');
-  const first = text.search(/[[{]/);
-  if (first < 0) return null;
-  const opener = text[first];
-  const closer = opener === '[' ? ']' : '}';
-  const last = text.lastIndexOf(closer);
-  if (last <= first) return null;
-  const candidate = text.slice(first, last + 1);
-  try {
-    JSON.parse(candidate);
-    return candidate;
-  } catch {
-    return null;
-  }
 }
 
 function safeToken(value: string): boolean {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
-import { benchmark, bridge, checker, doctor, review } from '../bin/dwguard.mjs';
+import { benchmark, bridge, checker, doctor, review } from 'dwguard-hmos-cli';
 
 const dirs = [];
 after(async () => {

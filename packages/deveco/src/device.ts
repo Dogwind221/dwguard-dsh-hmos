@@ -33,3 +33,20 @@ export function planPipeline({module, device, applyFile, shotPath}: {
     { name: 'layout', args: layoutArgs(device) }
   ];
 }
+
+export function extractJsonText(text: string): string | null {
+  text = text.replace(/\x1b\[[0-9;]*m/g, '');
+  const first = text.search(/[[{]/);
+  if (first < 0) return null;
+  const opener = text[first];
+  const closer = opener === '[' ? ']' : '}';
+  const last = text.lastIndexOf(closer);
+  if (last <= first) return null;
+  const candidate = text.slice(first, last + 1);
+  try {
+    JSON.parse(candidate);
+    return candidate;
+  } catch {
+    return null;
+  }
+}

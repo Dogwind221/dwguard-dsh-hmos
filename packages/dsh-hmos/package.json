@@ -119,6 +119,7 @@
     "url": "https://github.com/Dogwind221/dwguard-dsh-hmos/issues"
   },
   "dependencies": {
-    "dwguard-hmos-core": "0.1.1"
+    "dwguard-hmos-core": "0.1.1",
+    "dwguard-hmos-cli": "0.1.0"
   }
 }
