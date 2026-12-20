@@ -28,7 +28,7 @@ import { listDir, readTextOrNull, writeTextAtomic } from '../util/fs.js';
 import { nowIso, truncate } from '../util/md.js';
 import { asRecord, optionalBoolean, optionalInt, optionalString, requiredEnum } from './args.js';
 import { pathsOf, requireSpec } from './common.js';
-import { quoteShellArg } from './deveco.js';
+import { localLaunch } from './deveco.js';
 
 const TOOL = 'dwguard_code';
 const ACTIONS = ['run', 'status', 'stop', 'list'] as const;
@@ -593,9 +593,9 @@ export function createCodeTool(options: Options, ctx: HostServices, deps: CodeDe
         `完成后把交付记录追加到 ${paths.outboxDeveco}，记录必须带 re=#d-${String(state.dispatches)}。`
       ].join(' ');
       const argv = buildCodeArgs({ dir: projectDir, prompt, model, agent, auto });
-      let shellArgs: string[];
+      let launch: ReturnType<typeof localLaunch>;
       try {
-        shellArgs = process.platform === 'win32' ? argv.map((arg) => quoteShellArg(arg)) : argv;
+        launch = localLaunch(binary, argv);
       } catch (error) {
         return fail(`命令行参数包含不允许的字符：${describeError(error)}`, {
           next: '把工程目录或简报路径里的 shell 元字符去掉，或换一个更简单的路径。'
@@ -614,9 +614,9 @@ export function createCodeTool(options: Options, ctx: HostServices, deps: CodeDe
 
       let child: CodeChild;
       try {
-        child = spawnProcess(binary, shellArgs, {
+        child = spawnProcess(launch.command, launch.args, {
           cwd: projectDir,
-          shell: process.platform === 'win32',
+          shell: launch.shell,
           windowsHide: true,
           env: process.env
         });

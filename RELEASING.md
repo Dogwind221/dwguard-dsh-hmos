@@ -1,12 +1,12 @@
 # Releasing
 
-This monorepo contains two publishable packages and one private package:
+The workspace produces these distributions.
 
-| Package | Published | Registry |
+| Package | Release method | Registry |
 | --- | --- | --- |
-| `packages/core` (`dwguard-hmos-core`) | yes | npm |
-| `packages/dsh-hmos` (`dwguard-dsh-hmos`) | yes | npm |
-| `packages/gpt-hmos` (`dwguard-gpt-hmos`) | no (`private: true`) | — |
+| `packages/core` (`dwguard-hmos-core`) | Workspace package | npm |
+| `packages/dsh-hmos` (`dwguard-dsh-hmos`) | Workspace package | npm |
+| `packages/gpt-hmos` (`dwguard-gpt-hmos`) | Generated TGZ only, workspace stays private | npm |
 
 ## Mandatory order
 
@@ -15,23 +15,18 @@ This monorepo contains two publishable packages and one private package:
 1. **Core**
    - Bump `packages/core/package.json` version and keep the DSH/GPT pins exact (`verify:release-order` checks them).
    - `npm test -w dwguard-hmos-core` and `npm run build -w dwguard-hmos-core`.
-   - **First publish of a new package cannot use OIDC:** npm requires the package to exist before a trusted publisher can be configured. For `dwguard-hmos-core@0.1.0`, authenticate locally and publish once:
-     ```powershell
-     npm login
-     npm publish -w dwguard-hmos-core --access public
-     ```
-   - Then configure the trusted publisher for `publish-core.yml` on npmjs.com (Package → Settings → Trusted Publisher), or:
-     ```powershell
-     npm trust github dwguard-hmos-core --file publish-core.yml --repo Dogwind221/dwguard-dsh-hmos --allow-publish
-     ```
+   - Configure the npm trusted publisher for `publish-core.yml` before tagging.
    - Future core releases: bump the version and tag `core-v<version>`; `.github/workflows/publish-core.yml` publishes via OIDC.
    - Verify `npm view dwguard-hmos-core@<version> version` succeeds.
 2. **DSH adapter**
-   - Set `packages/dsh-hmos/package.json`'s `dwguard-hmos-core` dependency to the exact core version just published (currently `0.1.0`; policy is exact pins).
+   - Set `packages/dsh-hmos/package.json`'s `dwguard-hmos-core` dependency to the exact core version just published.
    - Bump the DSH version + CHANGELOG, rebuild (`npm run build`), run `npm test` and `npm run verify:publish`.
    - Tag `v<version>` to trigger `.github/workflows/publish.yml`; the workflow also runs the full workspace test suite.
    - Run `npm run verify:release-order` before tagging; it fails if the exact core version is not on npm.
-3. **GPT adapter** — private; rebuild `packages/gpt-hmos` (`npm run build -w dwguard-gpt-hmos`) and repackage the desktop zip if needed. It is not published to npm.
+3. **GPT adapter**
+   - Keep the version in `packages/gpt-hmos/package.json` and `plugins/dwguard-gpt-hmos/plugin.json` inside that package in sync. Check the public links and preview any listing changes.
+   - Run `npm run verify:gpt` at the root after building. The script verifies the local TGZ, the Windows ZIP, the directory ZIP, the tool catalog and cross-adapter handoff. It never uploads files.
+   - Use only the verified archive in `packages/gpt-hmos/.scratch/npm/` for npm releases. Keep the source workspace private. The desktop ZIP under `.scratch/zip/` includes the local marketplace. The separate `-openai.zip` has root-level manifests and is reserved for authorized directory submission. Neither ZIP contains personal project bindings.
 
 ## Check
 

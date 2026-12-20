@@ -9,25 +9,55 @@
  */
 
 import { open, stat, unlink, type FileHandle } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { ensureDir } from './util/fs.js';
 
 export class LockTimeoutError extends Error {}
 
+// Only one caller per file in this process needs to poll the filesystem.
+// Other hosts still synchronize through the original exclusive lock.
+const tails = new Map<string, Promise<void>>();
+
 /**
  * Run `fn` while holding an exclusive `wx` lock file.
  * @param file - lock file path.
  * @param fn - critical section.
- * @param timeoutMs - max wait for the lock.
+ * @param timeoutMs - explicit end-to-end wait limit. By default allow up to 30 s
+ * for the local queue and retain the 5 s cross-process acquisition limit.
  * @param staleMs - a lock older than this is reclaimed.
  */
 export async function withFileLock<T>(
   file: string,
   fn: () => Promise<T>,
-  timeoutMs = 5_000,
+  timeoutMs?: number,
   staleMs = 30_000
 ): Promise<T> {
+  const key = resolve(file);
+  const prior = tails.get(key);
+  let release!: () => void;
+  const turn = new Promise<void>((done) => { release = done; });
+  const tail = prior ? prior.then(() => turn) : turn;
+  tails.set(key, tail);
+  const queuedAt = Date.now();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    if (prior) {
+      await Promise.race([prior, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new LockTimeoutError(`等待锁超时：${file}`)), timeoutMs ?? 30_000);
+      })]);
+      clearTimeout(timer);
+    }
+    const remaining = timeoutMs === undefined ? 5_000 : Math.max(0, timeoutMs - (Date.now() - queuedAt));
+    return await withDiskLock(file, fn, remaining, staleMs);
+  } finally {
+    clearTimeout(timer);
+    release();
+    void tail.then(() => { if (tails.get(key) === tail) tails.delete(key); });
+  }
+}
+
+async function withDiskLock<T>(file: string, fn: () => Promise<T>, timeoutMs: number, staleMs: number): Promise<T> {
   await ensureDir(dirname(file));
   const started = Date.now();
   for (;;) {

@@ -13,7 +13,7 @@ import { createSpecTool, createPrereviewTool, createDispatchTool, createAuditDim
   resolveOptions, withCommandIdempotency } from 'dwguard-hmos-core';
 import { schema, parameters } from './schema.mjs';
 import { catalog, dashboard } from './board.mjs';
-import { selectWorkspace, checkShared, checkInputs } from './workspace.mjs';
+import { selectWorkspace, checkShared, checkInputs, directoryWorkspace } from './workspace.mjs';
 
 const { values } = parseArgs({ options: {
   workspace: { type: 'string' }, 'device-mode': { type: 'string' },
@@ -81,8 +81,9 @@ for (const create of [createSpecTool, createPrereviewTool, createDispatchTool, c
   };
   tools.set(command.name, { forRoot, descriptor, validate: ajv.compile(inputSchema) });
 }
+const directory = import.meta.dwguardDirectory ? (await import('./operations.mjs')).operations(tools) : null;
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: Array.from(tools.values(), t => t.descriptor)
+  tools: Array.from((directory ?? tools).values(), t => t.descriptor)
 }));
 
 function errorResult(text) {
@@ -100,7 +101,7 @@ async function run({ name, arguments: args = {} }, signal) {
   if (args.commandId && Object.hasOwn(Object.prototype, args.commandId.trim())) return errorResult('无效 commandId');
   try {
     signal.throwIfAborted();
-    const root = await selectWorkspace(server, pinned);
+    const root = await selectWorkspace(server, pinned, import.meta.dwguardDirectory ? directoryWorkspace : undefined);
     await checkShared(root);
     if (name === board.name) return boardResult(await dashboard(root, options));
     await checkInputs(root, name, args);
@@ -121,6 +122,13 @@ async function run({ name, arguments: args = {} }, signal) {
 // A long status poll must not prevent the delivery it is waiting for.
 let writes = Promise.resolve();
 server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
+  if (directory) {
+    const route = directory.get(params.name);
+    if (!route) return errorResult('Unknown operation.');
+    const args = params.arguments ?? {};
+    if (!route.validate(args)) return errorResult('Invalid arguments: ' + ajv.errorsText(route.validate.errors));
+    params = {name:route.base, arguments:{...args, ...route.fixed}};
+  }
   const a = params.arguments ?? {};
   if (params.name === board.name || (!a.commandId && (
     params.name === 'dwguard_rules' ||

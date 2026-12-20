@@ -25,6 +25,12 @@ function toast(text) {
   timer = setTimeout(() => $('toast').hidden = true, 3500);
 }
 const prompts = {
+  code: ['查看任务', '请先核对工程，再调用 dwguard_code action=list 列出现有 DevEco Code 任务和最近一次任务状态。不要启动或停止任务。'],
+  device: ['检查连接', '调用 dwguard_deveco 的 env 和 device 动作，报告工具版本和已连接的真机或模拟器，暂不操作设备和采集屏幕。'],
+  design: ['检索设计库', '请先用 dwguard_design 查看 stats，然后根据当前任务检索合适的设计参考。如库为空，先说明如何初始化。'],
+  aesthetic: ['查看档案', '请调用 dwguard_aesthetic action=profile op=list，列出当前生效的设计偏好及其依据。'],
+  harness: ['查看队列', '请用 dwguard_harness 查看当前状态、检查点与队列，不领取或执行任务。'],
+  calibration: ['查看报告', '请用 dwguard_calibration action=report 查看四维漏检数据和需要回访的维度。'],
   intake: ['起草任务包', '请先用 dwguard_status 确认工程，再询问我的需求并草拟鸿蒙任务包和四维判据。先给我看草稿。'],
   'spec-invalid': ['检查缺口', '请用 dwguard_spec validate 解释任务包的缺口，给出修订建议。'],
   prereview: ['准备预审', '请读取当前任务包，从性能、生命周期、并发和 API 兼容四方面独立预审。列出证据和反驳尝试，先不要派发。'],
@@ -34,7 +40,17 @@ const prompts = {
   accepted: ['复核验收报告', '请复核当前验收报告与证据清单，说明剩余风险。等我明确确认后再调用 dwguard_confirm。'],
   confirmed: ['总结本轮', '请总结本轮验收经验并建议可沉淀的知识条目，暂不写入。']
 };
-function ask(phase) {
+if (import.meta.dwguardDirectory) {
+  prompts.code[1]='请用 dwguard_code_list 列出现有任务，暂不执行。';
+  prompts.device[1]='请用 dwguard_deveco_env 和 dwguard_deveco_device 核对工具链及目标设备。暂不采集屏幕。';
+  prompts.design[1]='请用 dwguard_design_stats 检查本地库，根据当前任务用 dwguard_design_search 检索。';
+  prompts.aesthetic[1]='请用 dwguard_aesthetic_profile_list 查看设计偏好。';
+  prompts.harness[1]='请用 dwguard_harness_queue 查看队列，暂不领取。';
+  prompts.calibration[1]='请用 dwguard_calibration_report 查看漏检数据。';
+  prompts['spec-invalid'][1]='请用 dwguard_spec_validate 检查任务包。';
+  prompts.accepted[1]='请复核证据和验收报告。等我明确认可后再用 dwguard_confirm_accept 确认。';
+}
+function ask(phase, compact=false) {
   const [title, text] = prompts[phase] ?? prompts.intake;
   const area = group('');
   const b = button(title + '  ↗', async () => {
@@ -49,7 +65,7 @@ function ask(phase) {
       area.replaceChildren(el('p','empty','此客户端无法直接发到对话。请复制以下内容。'),copy);
       copy.select();
     } finally { b.disabled = false; }
-  },'primary');
+  },compact?'quiet':'primary');
   area.append(b);
   return area;
 }
@@ -98,6 +114,11 @@ function matrix() {
 }
 function overview() {
   if (state.phase === 'unbound') {
+    if (import.meta.dwguardDirectory) return group('box stack',el('h1','','连接鸿蒙工程'),
+      el('p','','请只打开一个可信的本地工程。若客户端未提供目录，可在用户主目录下创建 .dwguard-hmos 文件夹，新建 UTF-8 文件 workspace.txt，只写一行工程绝对路径。'),
+      el('code','','~/.dwguard-hmos/workspace.txt'),
+      el('p','','所有未指定工程的会话将共用此目录。修改后点击刷新，核对工程名。删除该文件可解除绑定。'),
+      button('浏览验收规则  ›',()=>go(2)));
     return group('box stack',el('h1','','连接鸿蒙工程'),el('p','',state.message),
       el('p','','客户端未提供工程目录时，可在插件源码根目录运行下方命令，用真实路径替换示例，再按终端提示安装本地版本。'),
       el('code','','node scripts/configure.mjs "F:/HarmonyOS/MyApp"'),button('浏览验收规则  ›',()=>go(2)));
@@ -177,14 +198,35 @@ function table(rules) {
   filter.onchange = () => { selected=filter.value;draw(); };
   input.oninput=draw;draw();return box;
 }
+function operations() {
+  if (!state.metrics) return overview();
+  const data = [
+    ['code','DevEco Code','jobs','条任务记录','派发简报后启动编码任务，查看进度与输出。'],
+    ['device','设备取证','observations','份采集记录','核对设备，再采集截图、布局树和运行日志。'],
+    ['design','设计参考库','cards','张参考卡','检索规则和已有范式，生成本轮设计简报。'],
+    ['aesthetic','审美档案','profile','条生效偏好','记录设计决策，对比截图和布局基线。'],
+    ['harness','任务队列','queued','项待领取','查看检查点、失败原因和待执行步骤。'],
+    ['calibration','验收校准','misses','次漏检','复核交付后反馈，定位漏检集中的维度。']
+  ];
+  const grid=group('tools');
+  for (const [key,title,metric,unit,description] of data) {
+    const n=state.metrics[metric];
+    const card=group('box tool',
+      group('row',el('h2','',title),el('span','badge',n===null?'数据异常':n+' '+unit)),
+      el('p','',description),
+      group('row',el('small','sub','dwguard_'+(key==='device'?'deveco':key)),ask(key,true)));
+    grid.append(card);
+  }
+  return group('stack',group('row',el('h1','','工程工具'),el('small','','点击按钮将查询请求发送到对话')),grid);
+}
 function go(n, dimension='') {
   tab = n;selected = dimension;
-  $('tabs').replaceChildren(...['验收概览','判据清单','规则库','动态'].map((t,i)=>{
+  $('tabs').replaceChildren(...['验收概览','判据清单','规则库','动态','工具箱'].map((t,i)=>{
     const b = button(t,()=>go(i),'');
     if (i===tab) b.setAttribute('aria-current','page');
     return b;
   }));
-  $('view').replaceChildren([overview,()=>table(false),()=>table(true),()=>history()][tab]());
+  $('view').replaceChildren([overview,()=>table(false),()=>table(true),()=>history(),operations][tab]());
   $('view').append(el('div','foot',state.phase==='unbound'?'工程未连接 · 规则库可离线浏览':'本地工程 · .shared   /   修订 '+state.revision+'   /   刷新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})));
 }
 function receive(result) {

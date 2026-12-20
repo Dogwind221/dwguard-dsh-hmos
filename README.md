@@ -17,15 +17,17 @@ npm run build
 npm test
 ```
 
-- `npm run build` builds core, DSH and GPT in order.
-- `npm test` runs all workspace suites: core (191), DSH (54), GPT (4) and protocol (21 pass, 2 explicit skips). All must stay green.
-- `npm run release` and `npm run verify:publish` delegate to `packages/dsh-hmos`.
-- The DSH plugin still commits its built `lib/`; CI rejects a stale `packages/dsh-hmos/lib`.
+- `npm run build` builds core, DSH and GPT in order. The GPT build checks that both adapters resolve the same workspace core and pin its exact version.
+- `npm test` runs the core, DSH, GPT and cross-adapter suites. Two local DevEco fixtures require a device and are explicitly skipped in the automated suite.
+- `npm run verify:gpt` creates and checks the desktop ZIP, npm TGZ and OpenAI directory ZIP. It also checks two-way handoff and all eight directory review cases.
+- `npm run verify:publish` checks the DSH tarball. CI compares the committed DSH library and GPT desktop output to a clean build.
+
+## Source of truth
+
+Make shared workflow changes in [packages/core](packages/core) and GPT changes in [packages/gpt-hmos](packages/gpt-hmos). Both adapters use the same core through npm workspaces. The standalone GPT repository hosts older releases, the walkthrough and public support links. New builds no longer download a separate core archive.
+
+The ordinary MCP server provides 17 grouped tools and the board. The directory build exposes 128 typed operations and the same board. Its workspace fallback only applies when the client supplies no roots. See [the GPT guide](packages/gpt-hmos/README.md).
 
 ## Release order
 
-`dwguard-hmos-core` must be published before `dwguard-dsh-hmos`: the DSH adapter pins the exact core version at runtime. Run `npm run verify:release-order` before tagging; see [RELEASING.md](RELEASING.md). The GPT adapter is private and is not published to npm.
-
-## Status
-
-PR-1 moved the package layout into this workspace; PR-2 wired the DSH adapter to `dwguard-hmos-core`; PR-3 moved the GPT/MCP adapter into `packages/gpt-hmos`; PR-4 added the first cross-adapter protocol fixtures; PR-5 moved the first pure-core test suite into `packages/core/tests`; PR-6 extended the protocol suite; PR-7 documented the release order; PR-8 pointed CI at the workspace. PR-9 moves the remaining tool-level tests to core's `HostServices` (test-only) harness and removes the adapter's core-module re-export shims: core holds **191** tests and the DSH package keeps **54** host/apply/skills/security/release tests.
+Publish the exact core version before the DSH adapter. Run `npm run verify:release-order` before tagging. The GPT workspace remains private and produces a separate dependency-free npm archive. Packaging is local. See [RELEASING.md](RELEASING.md).

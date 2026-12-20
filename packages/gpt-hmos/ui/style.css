@@ -21,7 +21,10 @@ p,small,.sub{color:var(--muted)}small,.sub,.legend{font-size:12px}.sub{margin-bo
 .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}
 .stack{display:grid;gap:16px}.hero{padding:25px 26px}
 .badge,code,.tag{font:12px/1.5 var(--mono);color:var(--blue);background:var(--ice);border-radius:6px;padding:3px 7px}
-.badge{font:600 13px/1.6 inherit;border-radius:20px;padding:5px 12px;display:inline-block}
+.badge{font:inherit;font-size:13px;font-weight:600;border-radius:20px;padding:5px 12px;display:inline-block}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:14px}
+.tool{display:flex;flex-direction:column;gap:14px}.tool>.row:last-child{margin-top:auto}
+.tool .sub{margin:0}.tool p{font-size:13px}.tool .quiet{color:var(--blue)}
 .done,.pass{color:var(--good);background:var(--mint)}
 .failed,.fail,.rework{color:var(--bad);background:var(--peach)}
 .hero p{margin:10px 0 0;max-width:75ch}

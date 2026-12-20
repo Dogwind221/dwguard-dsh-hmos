@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { ListRootsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,12 +31,12 @@ export async function fixture(root) {
 export async function temp(t) {
   const root=await mkdtemp(join(tmpdir(),'dwguard MCP '));
   t.after(()=>rm(root,{recursive:true,force:true,maxRetries:3}));
-  return root;
+  return realpath(root);
 }
-export async function clientFor(root, roots, entry = process.env.DWG_TEST_SERVER ?? resolve('plugins/dwguard-gpt-hmos/dist/server.mjs')) {
+export async function clientFor(root, roots, entry = process.env.DWG_TEST_SERVER ?? resolve('plugins/dwguard-gpt-hmos/dist/server.mjs'), flags = []) {
   const client=new Client({name:'dwguard-test',version:'1.0.0'},{capabilities:roots?{roots:{}}:{}});
   if (roots) client.setRequestHandler(ListRootsRequestSchema,async()=>({roots:roots.map(dir=>({uri:pathToFileURL(dir).href}))}));
-  const transport = new StdioClientTransport({ command:process.execPath, args:[entry,'--device-mode','single',...(root?['--workspace',root]:[])],
+  const transport = new StdioClientTransport({ command:process.execPath, args:[entry,'--device-mode','single',...(root?['--workspace',root]:[]),...flags],
     env:{DWGUARD_WORKSPACE:''},stderr:'inherit' });
   await client.connect(transport);
   async function call(short,args={}) {

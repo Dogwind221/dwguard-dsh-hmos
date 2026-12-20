@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import { copyFile, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
 import type { ToolDefinition, ToolRunContext } from '../contract.js';
 
@@ -143,18 +143,37 @@ async function defaultStart(
   logFile: string
 ): Promise<number> {
   const { openSync, closeSync } = await import('node:fs');
-  const out = openSync(logFile, 'a');
+  const run = localLaunch(command, args);
+  const out = openSync(logFile, 'a', 0o600);
+  try {
+    const child = spawn(run.command, run.args, {
+      cwd, shell: run.shell, windowsHide: true, detached: true, stdio: ['ignore', out, out]
+    });
+    await new Promise<void>((ready, reject) => {
+      child.once('error', reject);
+      child.once('spawn', ready);
+    });
+    child.unref();
+    return child.pid ?? -1;
+  } finally { closeSync(out); }
+}
+
+/** Bypass npm cmd shims when their Node entry exists. Keep argv intact for paths with spaces. */
+export function localLaunch(command: string, args: readonly string[]): { command: string; args: string[]; shell: boolean } {
   assertSafeCommand(command);
-  const child = spawn(command, process.platform === 'win32' ? args.map(quoteShellArg) : [...args], {
-    cwd,
-    shell: process.platform === 'win32',
-    windowsHide: true,
-    detached: true,
-    stdio: ['ignore', out, out]
-  });
-  closeSync(out);
-  child.unref();
-  return child.pid ?? -1;
+  if (isAbsolute(command)) {
+    const name = basename(command).toLowerCase();
+    const script = name === 'devecocli.cmd' ? 'deveco-cli/cli.js'
+      : name === 'deveco.cmd' ? 'deveco-code/bin/deveco' : undefined;
+    const entry = script ? join(dirname(command), 'node_modules', '@deveco', script) : command;
+    if ((script || /\.[cm]?js$/i.test(command)) && existsSync(entry)) {
+      return { command: process.execPath, args: [entry, ...args], shell: false };
+    }
+  }
+  if (process.platform !== 'win32' || /\.exe$/i.test(command) || command === 'hdc') {
+    return { command, args: [...args], shell: false };
+  }
+  return { command, args: args.map(quoteShellArg), shell: true };
 }
 
 /** Quote an argument for `cmd.exe`; reject shell metacharacters first. */
@@ -223,10 +242,10 @@ async function killTree(pid: number): Promise<void> {
 function spawnRunner(command: string, args: readonly string[], cwd: string): Promise<DevecoRun> {
   return new Promise((resolvePromise, reject) => {
     const started = Date.now();
-    assertSafeCommand(command);
-    const child = spawn(command, process.platform === 'win32' ? args.map(quoteShellArg) : [...args], {
+    const run = localLaunch(command, args);
+    const child = spawn(run.command, run.args, {
       cwd,
-      shell: process.platform === 'win32',
+      shell: run.shell,
       windowsHide: true,
       detached: process.platform !== 'win32',
       env: process.env
@@ -284,6 +303,7 @@ function tail(text: string, lines = 40): string {
 
 /** `devecocli` may append a docs-update notice to stdout; extract the JSON body. */
 function extractJsonText(text: string): string | null {
+  text = text.replace(/\x1b\[[0-9;]*m/g, '');
   const first = text.search(/[[{]/);
   if (first < 0) return null;
   const opener = text[first];
@@ -3072,11 +3092,14 @@ export function createDevecoTool(
         }
       }
 
-      if (action === 'layout' && result.stdout.trim().length > 0) {
+      if (action === 'layout' && result.code === 0) {
         const json = extractJsonText(result.stdout);
-        if (json !== null) {
-          await writeTextAtomic(`${dir}/layout.json`, `${json}\n`);
+        if (json === null || Object.keys(JSON.parse(json) as object).length === 0) {
+          return fail('布局命令未返回有效的布局树，未登记取证。', {
+            files: [displayPath(paths, `${dir}/result.json`)], next: '确认设备在线并打开待测页面，然后重试 layout。'
+          });
         }
+        await writeTextAtomic(`${dir}/layout.json`, `${json}\n`);
       }
       let a11ySummary: {
         readonly nodes: number;

@@ -17,6 +17,8 @@
     "verify:publish": "npm run verify:publish -w dwguard-dsh-hmos",
     "verify:release-order": "node scripts/verify-release-order.mjs",
     "release": "npm run release -w dwguard-dsh-hmos",
-    "doctor": "npm run doctor -w dwguard-dsh-hmos"
+    "doctor": "npm run doctor -w dwguard-dsh-hmos",
+    "pack:gpt": "npm run build -w dwguard-hmos-core && npm run pack:npm -w dwguard-gpt-hmos && node packages/gpt-hmos/scripts/pack-zip.mjs && npm run test:directory -w dwguard-gpt-hmos",
+    "verify:gpt": "npm run pack:gpt && npm run test:interop -w dwguard-gpt-hmos && node packages/gpt-hmos/tests/artifacts.mjs"
   }
 }

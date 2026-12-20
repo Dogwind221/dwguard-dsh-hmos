@@ -5,8 +5,7 @@ import { join, resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { clientFor, temp, pack, review, checks, fixture } from './support.mjs';
-const dsh=process.env.DWG_DSH_DIR;
-if (!dsh) throw Error('Set DWG_DSH_DIR to a built DSH checkout with devDependencies.');
+const dsh=process.env.DWG_DSH_DIR ?? resolve('../dsh-hmos');
 const load = path => import(pathToFileURL(resolve(dsh,'lib',path)).href);
 test('two-way DSH/MCP handoff · identical strict fail and pass outcomes', async t=>{
   process.env.DSH_HOME=await temp(t);

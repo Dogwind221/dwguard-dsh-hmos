@@ -1,3 +1,4 @@
+import { openHost } from './host.mjs';
 // Optional browser smoke test with the official MCP Apps bridge and an isolated project.
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
@@ -34,13 +35,13 @@ try {
     window.dark=()=>bridge.setHostContext({theme:'dark'});
   `,resolveDir:process.cwd()},bundle:true,write:false,platform:'browser'})).outputFiles[0].text;
   browser = await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH || undefined, timeout:12000,args:['--font-render-hinting=none']});
-  const page=await browser.newPage({viewport:{width:1120,height:994},deviceScaleFactor:1.5});
+  const page=await browser.newPage({viewport:{width:1120,height:994},deviceScaleFactor:1});
   const errors=[];
   page.on('pageerror',e=>{console.log('pageerror',e.message);errors.push(e.message)});
   page.on('console',m=>{if(m.type()==='error') console.log(m.text())});
   page.setDefaultTimeout(5500);
   await page.exposeFunction('loadBoard',()=>m.call('board'));
-  await page.setContent('<body style="margin:0"><iframe style="border:0;width:100%;height:100vh" sandbox="allow-scripts"></iframe></body>');
+  await openHost(page, '<!doctype html><body style="margin:0"><iframe style="border:0;display:block;width:100%;height:100vh" sandbox="allow-scripts"></iframe></body>');
   await page.addScriptTag({content:bridge});
   await page.evaluate(html=>window.init(html),html);
   const f=page.frameLocator('iframe');
@@ -57,15 +58,22 @@ try {
   await page.mouse.move(0,0);
   await page.screenshot({path:join(out,'desktop.png')});
   await f.getByRole('button',{name:/性能，/}).click();
-  await f.getByText('P-01',{exact:true}).click();
+  await f.locator('summary').filter({hasText:'P-01'}).click();
   await f.getByText(/930ms/).waitFor();
   await f.getByText('规则库',{exact:true}).click();
   await f.locator('input').fill('AGC-RJ-013');
   await f.getByText('DW-AES-07',{exact:true}).waitFor();
+  await f.getByText('工具箱',{exact:true}).click();
+  assert.equal(await f.locator('.tool').count(),6);
+  await page.screenshot({path:join(out,'tools.png')});
+  await f.getByText('检查连接',{exact:false}).click();
+  await page.waitForFunction(()=>window.lastPrompt?.includes('dwguard_deveco'));
+  await f.locator('#toast').waitFor({state:'hidden'});
   await f.getByText('验收概览',{exact:true}).click();
   await page.setViewportSize({width:360,height:1240});
   await page.evaluate(()=>window.dark());
   await page.waitForTimeout(350);
+  assert.equal(await f.locator('body').evaluate(e=>e.clientWidth),360);
   const overflow=await f.locator('body').evaluate(e=>e.scrollWidth-e.clientWidth);
   assert.ok(overflow<=1,'Overflow: '+overflow);
   await page.screenshot({path:join(out,'panel.png')});

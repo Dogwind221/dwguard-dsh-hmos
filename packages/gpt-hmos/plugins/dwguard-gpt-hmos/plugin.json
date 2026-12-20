@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dwguard-gpt-hmos",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "在本地鸿蒙工程中管理任务包、对抗预审、DevEco 派发与四维证据验收。",
   "author": {
     "name": "Dogwind221"
