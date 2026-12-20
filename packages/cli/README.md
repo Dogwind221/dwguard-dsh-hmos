@@ -1,6 +1,6 @@
 # dwguard-hmos-cli
 
-独立命令行候选版 0.1.0。需要 Node.js 20 或更高版本，依赖同版本的 dwguard-hmos-deveco。无需 DSH 桌面端或 MCP 客户端。
+独立命令行 0.1.0。需要 Node.js 20 或更高版本，依赖同版本的 dwguard-hmos-deveco。无需 DSH 桌面端或 MCP 客户端。
 
 从仓库根目录完成 npm ci 和 npm run build 后可运行以下命令。
 

@@ -1,14 +1,16 @@
-# DwGuard HMOS · 统一构建候选版 0.2.1
+# DwGuard HMOS · Codex 插件 0.2.1
 
 面向 Codex 和支持本地插件的 ChatGPT 桌面端。通过 stdio MCP 复用 DwGuard 的任务包、预审、派发、四维独立验收、返工和确认流程。左侧全局工作台及会话侧面板共用一个 MCP App。客户端决定是否显示入口和具体位置。
 
-[已发布的 Windows 0.2.0 安装包](https://github.com/Dogwind221/dwguard-gpt-hmos/releases/download/v0.2.0/dwguard-gpt-hmos-0.2.0.zip) · [版本说明与校验文件](https://github.com/Dogwind221/dwguard-gpt-hmos/releases/tag/v0.2.0) · [共享核心源码](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/main/packages/core) · [原 DSH 插件](https://github.com/Dogwind221/dwguard-dsh-hmos)
+[Windows 0.2.1 安装包](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/dwguard-gpt-hmos-0.2.1.zip) · [版本说明与校验文件](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · [共享核心源码](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/packages/core) · [DSH 插件](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/plugins/dwguard-dsh-hmos)
 
 [隐私说明](docs/privacy.md) · [使用条款](docs/terms.md) · [目录版演示录像](https://github.com/Dogwind221/dwguard-gpt-hmos/releases/download/v0.2.0/DwGuard-HMOS-walkthrough.mp4)
 
 ![本地样例工作台，所有数据来自自动化测试](docs/desktop.png)
 
 ## 从仓库根目录安装
+
+从旧版升级时，如果 Codex 提示本地安装源已存在，请先通过 `codex plugin marketplace list` 核对旧路径。固定工程模式可执行 `codex plugin marketplace remove dwguard-local`，再从新目录运行 Install.ps1 并传入原工程路径。保留新的解压目录供后续更新使用。
 
 源码仓库与 Windows 解压包均支持以下两种方式。请选择一个，避免重复注册同名服务。所有安装命令都在包含 `.agents/plugins/marketplace.json` 的根目录执行。
 
@@ -64,15 +66,15 @@ codex plugin add dwguard-gpt-hmos@dwguard
 
 ## 从 npm 使用 MCP 服务
 
-支持 stdio 的客户端可以直接使用 [dwguard-gpt-hmos@0.2.0](https://www.npmjs.com/package/dwguard-gpt-hmos/v/0.2.0)。安装前可先运行以下命令查看参数。
+支持 stdio 的客户端可以直接使用 [dwguard-gpt-hmos@0.2.1](https://www.npmjs.com/package/dwguard-gpt-hmos/v/0.2.1)。安装前可先运行以下命令查看参数。
 
 ```sh
-npx -y dwguard-gpt-hmos@0.2.0 --help
+npx -y dwguard-gpt-hmos@0.2.1 --help
 ```
 
 在客户端的 MCP 配置中指定可信工程的绝对路径，参见 [npm 配置示例](docs/npm.md)。插件已内置核心，无需另装依赖。要使用 Codex 左上角「更多」中的工作台入口，请按上面的 Windows 插件安装步骤操作，避免重复注册。
 
-已发布的 0.2.0 内置历史版核心。当前源码从同一个工作区构建 DSH 和 GPT，共用 packages/core。运行本地候选版时请使用本次构建的安装包。
+本版内置共享核心 0.1.1。它和 DSH 1.1.1 使用同一份工作区源码。
 
 ## 试用流程
 

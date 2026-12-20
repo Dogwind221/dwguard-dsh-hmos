@@ -21,7 +21,7 @@ for (const path of ['LICENSE', bin, ...runtimeFiles.map(f=>plugin+'/'+f)]) {
 await chmod(join(stage,bin),0o755);
 const guide = await readFile(join(root, 'docs/npm.md'), 'utf8');
 await writeFile(join(stage, 'README.md'), guide.replace(/dwguard-gpt-hmos@\d+\.\d+\.\d+/g, name + '@' + version));
-const url = 'https://github.com/Dogwind221/' + name;
+const url = repository.url.replace(/^git\+/, '').replace(/\.git$/, '');
 await writeFile(join(stage,'package.json'),JSON.stringify({
   name, version, description, author: 'Dogwind221', license, repository, homepage: url+'#readme',
   bugs: {url:url+'/issues'}, engines, type:'module', bin:{[name]:bin},

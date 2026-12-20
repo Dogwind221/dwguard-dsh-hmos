@@ -1,6 +1,6 @@
 # DwGuard-Dsh-Hmos
 
-> 1.1.1 为本地候选版本。发布前请继续使用 npm 上已有的版本。
+> [1.1.1 发布说明](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · 本版依赖 dwguard-hmos-core 0.1.1 和 dwguard-hmos-cli 0.1.0。
 
 [![CI](https://github.com/Dogwind221/dwguard-dsh-hmos/actions/workflows/ci.yml/badge.svg)](https://github.com/Dogwind221/dwguard-dsh-hmos/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)

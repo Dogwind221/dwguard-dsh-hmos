@@ -6,10 +6,10 @@ All notable changes to this plugin are recorded here. The format follows
 
 > English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
 
-## 1.1.1 — 2026-12-19
+## 1.1.1 — 2026-12-20
 
-- 本地候选版与 GPT 适配器共用核心 0.1.1。改进同进程锁等待、Windows 工具启动和无效布局取证处理。
-- This release candidate shares core 0.1.1 with GPT. It queues local lock requests, handles DevEco launch paths with spaces and rejects empty layout captures.
+- DSH 与 GPT 0.2.1共用核心 0.1.1。改进同进程锁等待、Windows 工具启动和无效布局取证处理。
+- This release shares core 0.1.1 with GPT. It queues local lock requests, handles DevEco launch paths with spaces and rejects empty layout captures.
 
 ## 1.1.0 — 2026-12-14
 

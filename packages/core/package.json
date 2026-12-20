@@ -4,6 +4,11 @@
   "description": "DwGuard HarmonyOS workflow, evidence and acceptance engine",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dogwind221/dwguard-dsh-hmos.git",
+    "directory": "packages/core"
+  },
   "engines": {
     "node": ">=20"
   },

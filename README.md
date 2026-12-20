@@ -1,6 +1,8 @@
 # DwGuard for HarmonyOS
 
-Monorepo for the DwGuard HarmonyOS workflow.
+[DwGuard HMOS v1.1.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · [Codex Windows 0.2.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/dwguard-gpt-hmos-0.2.1.zip) · [Release checksums](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/SHA256SUMS.txt)
+
+This release pairs DSH 1.1.1 and GPT 0.2.1 with Core 0.1.1 and DevEco, CLI and MCP 0.1.0. The adapters share the same knowledge base and workflow engine.
 
 | Package | Purpose |
 | --- | --- |
