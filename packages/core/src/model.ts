@@ -257,6 +257,9 @@ export interface SharedState {
   readonly roundDispatches?: number;
   /** Audits that belong to the current task-pack version. */
   readonly roundAudits?: number;
+  /** Persist across spec revisions until the user confirms the delivery. */
+  readonly budgetAudits?: number;
+  readonly auditTokens?: number;
   /** Design-library searches performed in this round (0.6.3 budget). */
   readonly roundDesignSearches?: number;
   /** Total design-library searches (cumulative). */

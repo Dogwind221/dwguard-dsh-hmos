@@ -450,6 +450,8 @@ export function createSpecTool(options: Options, ctx: HostServices): ToolDefinit
           specVersion,
           roundDispatches: 0,
           roundAudits: 0,
+          budgetAudits: current.confirmedSpecVersion === current.specVersion ? 0 : current.budgetAudits ?? current.roundAudits ?? 0,
+          auditTokens: current.confirmedSpecVersion === current.specVersion ? 0 : current.auditTokens ?? 0,
           roundDesignSearches: 0,
           phase: 'spec'
         }));

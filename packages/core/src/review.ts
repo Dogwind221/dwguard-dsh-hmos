@@ -196,6 +196,9 @@ export interface DesignAuditSummary {
 
 /** A persisted delivery audit. */
 export interface AuditReport {
+  readonly budget?: { rounds: number; tokens: number; source: 'reported' | 'estimated' };
+  readonly sourceStamp?: string;
+  readonly deterministic?: readonly string[];
   readonly id: number;
   readonly stage: 'delivery';
   readonly createdAt: string;

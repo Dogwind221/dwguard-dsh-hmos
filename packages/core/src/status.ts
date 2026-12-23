@@ -1,3 +1,4 @@
+import { budgetStop, usage } from './budget.js';
 /**
  * Status: re-derive the workflow phase from the artifacts on disk, show the
  * unread delivery records, and name the one next action.
@@ -29,6 +30,7 @@ export type Phase =
   | 'ready'
   | 'dispatched'
   | 'rework'
+  | 'handoff'
   | 'accepted'
   | 'confirmed';
 
@@ -38,6 +40,7 @@ const PHASE_LABELS: Record<Phase, string> = {
   prereview: '待派发前预审',
   ready: '预审通过，待派发',
   dispatched: '已派发，待交付',
+  handoff: '预算用尽，等待人工复核',
   rework: '审计未通过，待返工',
   accepted: '验收通过，待用户确认',
   confirmed: '用户已确认'
@@ -49,6 +52,7 @@ const NEXT_ACTION: Record<Phase, string> = {
   prereview: '用 `dwguard_prereview` 做派发前对抗审查（性能 / 生命周期 / 并发 / API 兼容 + 四维验收可行性）。',
   ready: '用 `dwguard_dispatch` 生成 Goal 模式简报，粘贴给 DevEco Code。',
   dispatched: '等 DevEco Code 交付；期间用 `dwguard_shadow` 定期做影子审查；交付后 `dwguard_audit` 独立取证。',
+  handoff: '停止自动返工，请人工复核。',
   rework: '把 `tasks/rework-<n>.md` 交给 DevEco Code，重跑 Goal 循环；交付后再次 `dwguard_audit`。',
   accepted: '把验收报告交给用户确认；确认后调 `dwguard_confirm`（accept / new_round），再沉淀经验。',
   confirmed: '本轮已确认。开下一轮用 `dwguard_spec` 写新任务包（迭代号 +1），或结束。'
@@ -60,6 +64,7 @@ const NEXT_ACTION_EN: Record<Phase, string> = {
   prereview: 'Run the adversarial pre-review with `dwguard_prereview` (performance / lifecycle / concurrency / API + acceptance feasibility).',
   ready: 'Generate the brief with `dwguard_dispatch` and hand it to the executor.',
   dispatched: 'Wait for delivery; run `dwguard_shadow` periodically; audit with `dwguard_audit` once delivered.',
+  handoff: 'Stop rework and request a human decision.',
   rework: 'Hand `tasks/rework-<n>.md` to the executor, re-run the loop, then `dwguard_audit` again.',
   accepted: 'Take the acceptance report to the user; call `dwguard_confirm` (accept / new_round), then sediment.',
   confirmed: 'Round confirmed. Start the next round with `dwguard_spec` (iteration +1), or stop.'
@@ -154,7 +159,9 @@ export async function collectSnapshot(paths: SharedPaths, options: Options, now:
   const question = questionRaw !== null && questionRaw.trim().length > 0 ? questionRaw.trim() : null;
   const device = options.device;
   const deviceLock = await readDeviceLock(paths);
-  const phase = derivePhase(spec, validation, prereview?.value ?? null, audit?.value ?? null, state);
+  const derived = derivePhase(spec, validation, prereview?.value ?? null, audit?.value ?? null, state);
+  const stop = budgetStop(state, options);
+  const phase = stop && !['accepted','confirmed','intake'].includes(derived) ? 'handoff' : derived;
   let action = NEXT_ACTION[phase];
   let actionEn = NEXT_ACTION_EN[phase];
   if (prereview === null && stalePrereview !== null) {
@@ -170,12 +177,7 @@ export async function collectSnapshot(paths: SharedPaths, options: Options, now:
     actionEn += ` (${designRequests.length} design request(s) pending: answer with dwguard_design brief --request "${designRequests[0]?.id ?? 'q-1'}")`;
   }
   // 0.6.3 C: budget hard stops are surfaced as the one next action.
-  const auditsUsed = state.roundAudits ?? 0;
   const searchesUsed = state.roundDesignSearches ?? 0;
-  if (auditsUsed >= options.maxAuditRounds) {
-    action += `（审计轮次已达上限 ${auditsUsed}/${options.maxAuditRounds}：停线，先与用户确认方向或调整 maxAuditRounds 开新轮）`;
-    actionEn += ` (audit rounds at the cap ${auditsUsed}/${options.maxAuditRounds}: stop and check with the user, or raise maxAuditRounds for a new round)`;
-  }
   if (searchesUsed >= options.maxDesignSearches) {
     action += `（设计检索预算已用尽 ${searchesUsed}/${options.maxDesignSearches}：停止继续检索，改用已有参考）`;
     actionEn += ` (design search budget exhausted ${searchesUsed}/${options.maxDesignSearches}: stop searching and use what you have)`;
@@ -220,6 +222,10 @@ export async function collectSnapshot(paths: SharedPaths, options: Options, now:
         actionEn += ` Dispatched ${waitMinutes} min ago with no ack/delivery (threshold ${options.stallMinutes} min): check whether the executor is stuck.`;
       }
     }
+  }
+  if (stop && phase === 'handoff') {
+    action = stop.summary + ' ' + stop.next;
+    actionEn = 'Audit budget exhausted. Stop rework and request a human decision.';
   }
   return {
     paths,
@@ -290,7 +296,7 @@ export function renderStatusMarkdown(snapshot: Snapshot): string {
     `- 未读交付：${unread.length} 条（共 ${snapshot.outboxEntries.length} 条）`,
     `- 未回执派发：${snapshot.unacked.length} 条${snapshot.unacked.length === 0 ? '' : `（${snapshot.unacked.map((entry) => `#${entry.id ?? '?'}`).join('、')}）`}`,
     `- 设计请求：${snapshot.designRequests.length} 条待应答${snapshot.designRequests.length === 0 ? '' : `（${snapshot.designRequests.map((entry) => `#${entry.id ?? '?'}`).join('、')}）`}`,
-    `- 本轮预算：审计 ${state.roundAudits ?? 0}/${snapshot.options.maxAuditRounds} 轮 · 设计检索 ${state.roundDesignSearches ?? 0}/${snapshot.options.maxDesignSearches} 次`,
+    `- 本轮预算：审计 ${usage(state).rounds}/${snapshot.options.maxAuditRounds} 轮 · ${state.auditTokens ?? 0}/${snapshot.options.maxAuditTokens} tokens · 设计检索 ${state.roundDesignSearches ?? 0}/${snapshot.options.maxDesignSearches} 次`,
     `- 影子审查：${(state.shadowRuns ?? 0)} 次${state.lastShadowAt === undefined ? '' : `（最近 ${state.lastShadowAt}）`}`,
     `- 用户确认：${(state.confirmations ?? 0) > 0 ? `${state.confirmations} 次${state.confirmedAt === undefined ? '' : `（最近 ${state.confirmedAt}）`}` : '（未确认）'}`
   ];

@@ -1,3 +1,4 @@
+import { budgetStop } from '../budget.js';
 /**
  * `dwguard_dispatch` — build the Goal-mode brief and hand the pack over.
  *
@@ -45,6 +46,9 @@ export function createDispatchTool(options: Options, ctx: HostServices): ToolDef
       const pack = await requireSpec(paths, options, TOOL);
       const now = nowIso();
 
+      const state = await readState(paths, now);
+      const stop = budgetStop(state, options);
+      if (stop) return stop;
       if (options.requirePrereviewBeforeDispatch) {
         const latest = await readLatestJson<PrereviewReport>(paths.artifactsDir, 'prereview');
         if (latest === null || latest.value.specVersion !== pack.specVersion) {
@@ -60,7 +64,6 @@ export function createDispatchTool(options: Options, ctx: HostServices): ToolDef
         }
       }
 
-      const state = await readState(paths, now);
       const counter = state.dispatches + 1;
       const executor = chooseExecutor(pack, options);
       const cli = executor === 'cli';

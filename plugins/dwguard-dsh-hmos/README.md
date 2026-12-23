@@ -1,16 +1,16 @@
 # DwGuard-Dsh-Hmos
 
+DwGuard 帮你在交付前发现鸿蒙应用里编译不过、行为不符或缺少验收证据的改动。
+它适合用 Codex、DeepSeek Harness 或其他 MCP 客户端编写 ArkTS 的开发者和团队。
+直接让 Agent 写代码时，你还得自己核对结果，DwGuard 会先用工具检查，再让独立审计者按事先约定的要求复核，列出哪里没通过、为什么以及如何重验。
+
+[轻量示例与审计流程](https://github.com/Dogwind221/dwguard-dsh-hmos#readme)
+
 > [1.1.1 发布说明](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · 本版依赖 dwguard-hmos-core 0.1.1 和 dwguard-hmos-cli 0.1.0。
 
 [![CI](https://github.com/Dogwind221/dwguard-dsh-hmos/actions/workflows/ci.yml/badge.svg)](https://github.com/Dogwind221/dwguard-dsh-hmos/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![npm](https://img.shields.io/npm/v/dwguard-dsh-hmos.svg)](https://www.npmjs.com/package/dwguard-dsh-hmos)
-
-**DSH 侧的鸿蒙双 Agent 编排与外部审计插件。** 它把「DSH 编排 + DevEco Code 执行」的协作方式，从一份提示词文档变成一组**有闸门的工程动作**：任务包冻结、派发前对抗预审、Goal 模式派发、四维外部审计、返工单、验收报告、知识沉淀。
-
-0.6.2–0.7.0 在此之上加入**设计参考与范式包闭环**：`dwguard_design` 先 `recommend` 最多 3 套方向，`brief` 注入品牌/原则/模式；实现经四维审计 + 用户确认后 `capture-pack` 冻结范式包，`registry`/`supersedes`/`feedback`/`benchmark` 让下一轮推荐持续变好。
-
-核心主张只有一句：**交付物必须自己证明自己，DSH 不采信执行者的自述结论。**
 
 > English: [README.en.md](README.en.md) · 变更记录：[CHANGELOG.md](CHANGELOG.md)
 
@@ -659,7 +659,6 @@ npm install
 npm run build
 
 # 单元 + 集成测试（node:test；会自动先跑 scripts/preflight.mjs 检查宿主测试依赖）
-# PR-9 后本包是 54 个 host/adapter 用例；core 的 191 个用例在 packages/core/tests
 npm test
 ```
 

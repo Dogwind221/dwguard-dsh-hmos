@@ -15,10 +15,22 @@ import { selectWorkspace, checkShared, checkInputs } from './workspace.mjs';
 // Extensions are supplied by the host, never by MCP tool input.
 export function createServer({ identity, argv = [], extension = {} }) {
   const { values } = parseArgs({ args: argv, options: {
+    light: { type: 'boolean' }, 'review-only': { type: 'boolean' },
+    'max-audit-tokens': {type:'string'}, 'max-audit-rounds': {type:'string'},
     workspace: { type: 'string' }, 'device-mode': { type: 'string' },
     'code-bin': { type: 'string' }, 'deveco-bin': { type: 'string' },
     'hdc-bin': { type: 'string' }, 'device-pool': { type: 'string' }
   } });
+  const light = !!values.light, reviewer = !!values['review-only'];
+  if (light && reviewer) throw Error('Choose --light or --review-only.');
+  if ((light || reviewer) && extension.routes) throw Error('Use the standard stdio package for restricted modes.');
+  if (light || reviewer) extension = {};
+  function limit(name) {
+    if (values[name] === undefined) return undefined;
+    const n = Number(values[name]);
+    if (!Number.isSafeInteger(n) || n < 1) throw Error('Invalid --' + name);
+    return n;
+  }
   const pinned = values.workspace ?? process.env.DWGUARD_WORKSPACE;
   const mode = values['device-mode'] ?? 'auto';
   if (!['single', 'matrix', 'auto'].includes(mode)) throw new Error('Invalid --device-mode');
@@ -29,6 +41,7 @@ export function createServer({ identity, argv = [], extension = {} }) {
   const devicePool = JSON.parse(values['device-pool'] ?? '[]');
   if (!Array.isArray(devicePool)) throw Error('Invalid --device-pool');
   const options = resolveOptions({ deviceMode: mode, devicePool,
+    maxAuditTokens:limit('max-audit-tokens'), maxAuditRounds:limit('max-audit-rounds'),
     devecoCodePath: values['code-bin'], devecocliPath: values['deveco-bin'], hdcPath: values['hdc-bin'] });
   const server = new Server(identity, {
     capabilities: { tools: {}, ...extension.capabilities },
@@ -46,10 +59,22 @@ export function createServer({ identity, argv = [], extension = {} }) {
     createAuditTool, createStatusTool, createConfirmTool, createKnowledgeTool, createRulesTool,
     createScanTool, createShadowTool, createCodeTool, createDevecoTool, createAestheticTool,
     createDesignTool, createHarnessTool, createCalibrationTool]) {
+    if (reviewer && create !== createScanTool) continue;
+    if (light && create !== createScanTool && create !== createAuditTool) continue;
     const command = withCommandIdempotency(create(options, host), options, host);
-    const inputSchema = parameters(command.parameters);
+    const fields = command.parameters;
+    const scanning = create === createScanTool;
+    const inputSchema = parameters(reviewer ? {} : light && scanning ? {
+      path:{...fields.path,required:true}, requirement:{...fields.requirement,required:true}, commandId:fields.commandId
+    } : light ? {
+      lightScan:{...fields.lightScan,required:true},checks:fields.checks, findings:fields.findings,commandId:fields.commandId
+    } : fields);
+    const name = reviewer ? 'dwguard_review_packet' : command.name;
+    const description = reviewer ? 'Return the current task, source diff and verification logs for an independent reviewer.' :
+      light ? (scanning ? 'Scan one changed ArkTS source file against one requirement.' :
+        'Review one lightScan with one L-01 check and independent evidence. No automatic rework.') : command.description;
     const descriptor = {
-      name: command.name, description: command.description, inputSchema,
+      name, description, inputSchema,
       outputSchema: schema(command.output.schema),
       annotations: { openWorldHint: create === createCodeTool || create === createDevecoTool },
       ...(extension.toolMeta ? { _meta: extension.toolMeta } : {})
@@ -61,7 +86,7 @@ export function createServer({ identity, argv = [], extension = {} }) {
       if (!instances.has(root)) instances.set(root, withCommandIdempotency(create(options, host), options, host));
       return instances.get(root);
     };
-    tools.set(command.name, { forRoot, descriptor, validate: ajv.compile(inputSchema) });
+    tools.set(name, { forRoot, descriptor, validate: ajv.compile(inputSchema) });
   }
   const directory = extension.routes?.(tools);
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -81,7 +106,9 @@ export function createServer({ identity, argv = [], extension = {} }) {
       const root = await selectWorkspace(server, pinned, extension.fallbackWorkspace);
       await checkShared(root);
       if (tool.execute) return await tool.execute(root, options, args);
-      await checkInputs(root, name, args);
+      if (reviewer) args = {mode:'review'};
+      if (light && name === 'dwguard_scan') args = {...args, mode:'light'};
+      await checkInputs(root, reviewer ? 'dwguard_scan' : name, args);
       signal.throwIfAborted();
       const command = tool.forRoot(root);
       const value = await command.execute(args, { signal, root });

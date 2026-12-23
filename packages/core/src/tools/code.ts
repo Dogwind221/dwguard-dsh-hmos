@@ -1,3 +1,4 @@
+import { budgetStop } from '../budget.js';
 /**
  * `dwguard_code` — zero-click executor: hand the frozen Goal brief to the
  * DevEco Code CLI (`deveco run`) in the background, stream its JSON events into
@@ -290,13 +291,15 @@ export function createCodeTool(options: Options, ctx: HostServices, deps: CodeDe
 
       // action === 'run'
       const pack = await requireSpec(paths, options, TOOL);
+      const state = await readState(paths, nowIso());
+      const stop = budgetStop(state, options);
+      if (stop) return stop;
       const brief = await readTextOrNull(paths.briefMd);
       if (brief === null || brief.trim().length === 0) {
         return fail('还没有 Goal 简报，不能自动运行。', {
           next: '先调用 dwguard_dispatch 生成 tasks/goal-brief.md。'
         });
       }
-      const state = await readState(paths, nowIso());
 
       const dirArg = optionalString(args, 'dir', TOOL, 500);
       const configuredDir = dirArg ?? options.codeProjectDir;

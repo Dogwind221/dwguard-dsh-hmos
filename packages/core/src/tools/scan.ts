@@ -1,3 +1,6 @@
+import { lightScan, makePacket } from '../packet.js';
+import { optionalEnum, requiredString } from './args.js';
+import { requireSpec } from './common.js';
 /**
  * `dwguard_scan` — independent ArkTS/ArkUI static checks for the audit.
  *
@@ -34,9 +37,12 @@ export function createScanTool(options: Options, ctx: HostServices): ToolDefinit
   return {
     name: 'dwguard_scan',
     description:
+      'mode=light: scan one changed file and requirement, then audit L-01 with the returned lightScan number. mode=review: export only task, source diff and verification logs for a fresh auditor. ' +
       'Run independent ArkTS/ArkUI static checks over the workspace (read-only): @State array mutation, any, old @ohos.* imports, V1/V2 mixing, fake OHPM packages, ForEach vs LazyForEach, timer leaks, missing accessibility text. ' +
       'Writes `artifacts/scan-<n>.json` and returns rule-ID hits with file:line. 审计前先跑它，must 级命中要进 `dwguard_audit` 的 findings。',
     parameters: {
+      mode: { type: 'string', enum: ['static','light','review'], description: 'static 普通扫描，light 单文件，review 完整任务独立审计包。' },
+      requirement: { type:'string', description:'轻量模式的可观察验收要求。' },
       path: {
         type: 'string',
         description: '相对工作区的扫描路径（默认整个工作区）。'
@@ -52,6 +58,10 @@ export function createScanTool(options: Options, ctx: HostServices): ToolDefinit
       const requested = optionalString(args, 'path', TOOL, 400);
       const includeWarnings = optionalBoolean(args, 'includeWarnings', true);
       const paths = await pathsOf(exec, { options, ctx }, TOOL);
+      const mode = optionalEnum(args, 'mode', ['static','light','review'] as const, TOOL) ?? 'static';
+      if (mode === 'light') return lightScan(paths, requiredString(args, 'path', TOOL, 400), requiredString(args, 'requirement', TOOL, 2000));
+      if (mode === 'review' && requested) throw Error('完整审计包必须覆盖整个工程。');
+      const task = mode === 'review' ? await requireSpec(paths,options,TOOL) : null;
       const root = resolveScanRoot(paths.workspace, requested);
       const now = nowIso();
       const report = await scanWorkspace(root, includeWarnings, now);
@@ -60,6 +70,12 @@ export function createScanTool(options: Options, ctx: HostServices): ToolDefinit
       const index = await nextIndex(paths.artifactsDir, 'scan');
       await writeTextAtomic(`${paths.artifactsDir}/scan-${index}.json`, `${JSON.stringify(report, null, 2)}\n`);
 
+      if (task) {
+        const packet = await makePacket(paths,task,report);
+        return ok('独立审计包已生成，尚未验收。', {
+          detail:JSON.stringify(packet.packet), files:[packet.file], next:'仅把此文件交给新的审计会话，优先选用不同于执行方的模型。不要附带聊天记录或交付自述。'
+        });
+      }
       const top = report.hits.slice(0, 24).map((entry) => [
         `\`${entry.ruleId}\``,
         entry.severity === 'must' ? 'must' : 'warn',

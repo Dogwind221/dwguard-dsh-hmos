@@ -1,6 +1,10 @@
 # DwGuard HMOS · Codex 插件 0.2.1
 
-面向 Codex 和支持本地插件的 ChatGPT 桌面端。通过 stdio MCP 复用 DwGuard 的任务包、预审、派发、四维独立验收、返工和确认流程。左侧全局工作台及会话侧面板共用一个 MCP App。客户端决定是否显示入口和具体位置。
+DwGuard 帮你在交付前发现鸿蒙应用里编译不过、行为不符或缺少验收证据的改动。
+它适合用 Codex、DeepSeek Harness 或其他 MCP 客户端编写 ArkTS 的开发者和团队。
+直接让 Agent 写代码时，你还得自己核对结果，DwGuard 会先用工具检查，再让独立审计者按事先约定的要求复核，列出哪里没通过、为什么以及如何重验。
+
+[查看轻量模式和真实 ArkTS 复现步骤](https://github.com/Dogwind221/dwguard-dsh-hmos#readme)。以下功能以本地源码构建为准。
 
 [Windows 0.2.1 安装包](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/dwguard-gpt-hmos-0.2.1.zip) · [版本说明与校验文件](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · [共享核心源码](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/packages/core) · [DSH 插件](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/plugins/dwguard-dsh-hmos)
 

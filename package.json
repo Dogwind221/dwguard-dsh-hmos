@@ -22,6 +22,7 @@
     "pack:gpt": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && npm run pack:npm -w dwguard-gpt-hmos && node plugins/dwguard-gpt-hmos/scripts/pack-zip.mjs && npm run test:directory -w dwguard-gpt-hmos",
     "verify:gpt": "npm run pack:gpt && npm run test:interop -w dwguard-gpt-hmos && node plugins/dwguard-gpt-hmos/tests/artifacts.mjs",
     "verify:toolchain": "npm run build -w dwguard-hmos-deveco && npm run build -w dwguard-hmos-core && node scripts/verify-toolchain.mjs",
+    "demo:arkts": "node examples/arkts-label/run.mjs",
     "verify:layout": "node --test tests/layout.test.mjs"
   }
 }

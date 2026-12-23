@@ -85,6 +85,7 @@ export const Config = z.object({
   designPrincipleCards: z.number().default(3),
   /** Hard stop: audits allowed in one round before the orchestrator must ask the user (0.6.3 C). */
   maxAuditRounds: z.number().default(5),
+  maxAuditTokens: z.number().default(32000),
   /** Hard stop: design searches allowed in one round (0.6.3 C). */
   maxDesignSearches: z.number().default(12),
   /** 0.8.5: optional bearer token for the board route (empty = loopback-only). */

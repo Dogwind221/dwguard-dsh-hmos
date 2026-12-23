@@ -77,8 +77,16 @@ try {
   const overflow=await f.locator('body').evaluate(e=>e.scrollWidth-e.clientWidth);
   assert.ok(overflow<=1,'Overflow: '+overflow);
   await page.screenshot({path:join(out,'panel.png')});
+  const stopped=await m.call('audit',{checks:records,tokensUsed:32001});
+  assert.equal(stopped.structuredContent.ok,false);
+  await f.locator('#refresh').click();
+  await f.getByText('预算用尽，等待人工复核',{exact:true}).waitFor();
+  assert.equal(await f.getByText('起草任务包',{exact:false}).count(),0);
+  assert.equal(await f.getByText('分析返工单',{exact:false}).count(),0);
+  await f.getByText('查看人工复核项',{exact:false}).click();
+  await page.waitForFunction(()=>window.lastPrompt?.includes('不要重新派发'));
   assert.deepEqual(errors,[]);
-  console.log('MCP AppBridge · empty, message, refresh, rework, criteria, search, narrow and dark passed.');
+  console.log('MCP AppBridge · empty, message, refresh, rework, human handoff, criteria, search, narrow and dark passed.');
 } finally {
   await browser?.close();
   await m.close();

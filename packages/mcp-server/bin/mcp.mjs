@@ -6,7 +6,7 @@ const {name,version} = JSON.parse(readFileSync(new URL('../package.json',import.
 const argv = process.argv.slice(2);
 if (argv.length === 1 && ['--version','-v'].includes(argv[0])) console.log(version);
 else if (argv.length === 1 && ['--help','-h'].includes(argv[0])) {
-  console.log('Usage: dwguard-hmos-mcp [--workspace <absolute path>] [--device-mode auto|single|matrix] [--device-pool <JSON>] [--code-bin <path>] [--deveco-bin <path>] [--hdc-bin <path>]');
+  console.log('Usage: dwguard-hmos-mcp [--workspace <absolute path>] [--light | --review-only] [--max-audit-rounds N] [--max-audit-tokens N] [--device-mode auto|single|matrix] [--device-pool <JSON>] [--code-bin <path>] [--deveco-bin <path>] [--hdc-bin <path>]');
 } else {
   await startStdio({identity:{name,version},argv});
 }

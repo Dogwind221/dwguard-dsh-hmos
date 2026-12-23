@@ -1,3 +1,4 @@
+import { compatibilityRange, startCheck } from '../verification.js';
 /**
  * `dwguard_deveco` — read-only-ish evidence adapter for DevEco CLI.
  *
@@ -2575,8 +2576,9 @@ export function createDevecoTool(
             const root = findProjectRoot(paths.workspace);
             if (root !== null) {
               const info = readProjectInfo(root);
-              source = source ?? info.apiVersions.compileSdkVersion ?? info.apiVersions.compatibleSdkVersion;
-              target = target ?? info.apiVersions.compatibleSdkVersion ?? info.apiVersions.targetSdkVersion;
+              const inferred = compatibilityRange(info.apiVersions);
+              source = source ?? inferred.source;
+              target = target ?? inferred.target;
             }
           }
           if (source === undefined || target === undefined) {
@@ -2729,6 +2731,10 @@ export function createDevecoTool(
         lockNote = lock.staleStolen ? '（回收了过期锁）' : lock.waitedMs > 0 ? `（排队 ${lock.waitedMs}ms）` : '';
       }
 
+      // Only foreground, unfiltered project checks qualify as audit evidence.
+      const check = (action === 'build' && !module) || action === 'lint' ||
+        (action === 'compat' && opArg !== 'versions' && !filesArg && !modulesArg && !sourceVersion && !targetVersion)
+        ? await startCheck(paths, action, now) : undefined;
       let result: DevecoRun;
       try {
         result = await runner(binary, command, paths.workspace);
@@ -2798,12 +2804,14 @@ export function createDevecoTool(
           specialFiles.push(displayPath(paths, `${dir}/app.json`));
         }
       }
+      let compatibilityChanges: number | null = null;
       if (action === 'compat' && (opArg ?? 'check') === 'check') {
         const jsonText = extractJsonText(result.stdout);
         if (jsonText !== null) {
           try {
             const parsed = JSON.parse(jsonText) as unknown;
             const changeCount = countCompatChanges(parsed);
+            compatibilityChanges = changeCount;
             extraSummary = `compat：${changeCount === null ? '结果已保存' : `${String(changeCount)} 条兼容性变更`}`;
           } catch {
             extraSummary = 'compat：结果已保存（JSON 解析失败）';
@@ -3004,6 +3012,15 @@ export function createDevecoTool(
         .join('\n');
       const files = [displayPath(paths, `${dir}/result.json`), ...extraFiles];
 
+      const verification = await check?.(result.code, result.stdout + '\n' + result.stderr, compatibilityChanges);
+      const problem = verification?.reason;
+      // A compatibility query can succeed while its results still block acceptance.
+      if (problem && action === 'compat' && result.code === 0)
+        return ok(summary, {detail, files, next:problem + '。当前结果不能作为兼容性通过的证据。'});
+      if (!problem && verification?.warning) return ok(summary, {detail,files,next:verification.warning});
+      if (problem && result.code === 0) {
+        return fail(summary + ' · ' + problem, { detail, files, next: '检查未通过，请核对工具输出和检查范围。' });
+      }
       return result.code === 0
         ? ok(summary, { detail, files, next: '继续下一步；证据文件可直接写进审计 checks 的 evidenceFiles。' })
         : fail(summary, { detail, files, next: '看输出定位失败原因；不要把它当成"通过"。' });

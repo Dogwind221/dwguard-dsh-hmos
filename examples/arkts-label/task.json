@@ -1,0 +1,4 @@
+{
+  "path": "Index.ets",
+  "requirement": "按钮点击回调应将字符串 Welcome 传给 updateLabel。参数必须显式声明为 string，并赋给 message。本次只验收类型和调用关系。"
+}

@@ -36,6 +36,7 @@ const prompts = {
   prereview: ['准备预审', '请读取当前任务包，从性能、生命周期、并发和 API 兼容四方面独立预审。列出证据和反驳尝试，先不要派发。'],
   ready: ['预览派发内容', '请读取本轮任务包和预审结论，整理交给 DevEco 的工作内容，等待我确认派发。'],
   dispatched: ['检查交付', '请用 dwguard_status 查看交付并列出四维独立取证的缺口。'],
+  handoff: ['查看人工复核项', '请列出本轮审计预算、未解决的问题和已有证据，等待我决定下一步。不要重新派发、启动编码或改写任务包。'],
   rework: ['分析返工单', '请从当前工作区读取最新返工单，按判据整理未通过的原因和需要补充的证据。'],
   accepted: ['复核验收报告', '请复核当前验收报告与证据清单，说明剩余风险。等我明确确认后再调用 dwguard_confirm。'],
   confirmed: ['总结本轮', '请总结本轮验收经验并建议可沉淀的知识条目，暂不写入。']
@@ -71,8 +72,8 @@ function ask(phase, compact=false) {
 }
 function pipeline() {
   const p = group('pipeline');
-  const current = {intake:0,'spec-invalid':0,prereview:1,ready:2,dispatched:state.unread ? 4 : 3,rework:4,accepted:5,confirmed:6}[state.phase];
-  const blocked = ['spec-invalid','rework'].includes(state.phase) || (state.phase === 'prereview' && state.prereview?.pass === false);
+  const current = {intake:0,'spec-invalid':0,prereview:1,ready:2,dispatched:state.unread ? 4 : 3,rework:4,handoff:4,accepted:5,confirmed:6}[state.phase];
+  const blocked = ['spec-invalid','rework','handoff'].includes(state.phase) || (state.phase === 'prereview' && state.prereview?.pass === false);
   ['任务包','预审','派发','交付','审计','确认'].forEach((text,i) => {
     const here = i === current;
     const e = group('step' + (i < current ? ' past' : here ? ' now' + (blocked ? ' blocked' : '') : ''),
@@ -130,13 +131,14 @@ function overview() {
     prereview: '派发前，核查性能、生命周期、并发和 API 兼容性，记录可复核的依据。',
     ready: '预审已通过。核对本轮任务包，生成交给 DevEco 的执行简报。',
     dispatched: state.unread ? '已收到交付。按判据独立取证，复核四个维度的结果。' : '派发简报已生成。请交给 DevEco 执行，等待交付期间可进行影子审查。',
+    handoff: state.next || '审计预算已用尽，已停止自动返工。请人工复核。',
     rework: '请将本轮返工单交给 DevEco，修复后重新取证并提交审计。',
     accepted: '四维验收已通过。请复核验收报告，由用户决定是否确认。',
     confirmed: '用户已确认本轮交付。可以归档经验或准备下一轮任务。'
   };
   const hero = group('box hero',el('div','sub','第 '+state.iteration+' 轮'+(intro ? '' : '   /   任务包 v'+state.specVersion+'   /   '+state.unread+' 条未读交付')),
     group('row',el('h1','',intro?'定义本轮验收目标':state.title),
-      el('span','badge '+(['confirmed','accepted'].includes(state.phase)?'pass':state.phase==='rework'?'fail':''),intro?'待写任务包':state.phaseLabel)),
+      el('span','badge '+(['confirmed','accepted'].includes(state.phase)?'pass':['rework','handoff'].includes(state.phase)?'fail':''),intro?'待写任务包':state.phaseLabel)),
     el('p','',advice[state.phase]),
     pipeline());
   if (intro) hero.append(ask('intake'));

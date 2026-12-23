@@ -15,7 +15,7 @@ const specs = {
   prereview:{'':['w','Record pre-review findings and update dispatch eligibility.','findings note']},
   dispatch:{'':['w','Write a local execution brief after pre-review. This does not launch a model.','note']},
   audit_dimension:{'':['w','Update provisional evidence counts for one review dimension.','dimension passed failed note']},
-  audit:{'':['w','Check evidence against the specification and write an acceptance or rework report.','checks findings note']},
+  audit:{'':['w','Check evidence against the specification and write an acceptance or rework report.','checks findings note lightScan tokensUsed']},
   confirm:{
     accept:['w','Confirm an audited delivery only after the user explicitly accepts it.','note'],
     new_round:['w','Start the next workflow round after explicit user approval.','note']
@@ -31,7 +31,7 @@ const specs = {
     search:['r','Search the local rules by text.','query dimension severity limit'],
     get:['r','Resolve a rule ID or alias and read the rule.','ruleId']
   },
-  scan:{'':['a','Scan local ArkTS sources and store the findings in the project.','path includeWarnings']},
+  scan:{'':['a','Scan local ArkTS sources and store the findings in the project.','path includeWarnings mode requirement']},
   shadow:{'':['w','Run an independent progress review and optionally record a local notification.','uiTree note notify']},
   code:{
     run:['x','Start DevEco Code on the dispatched local brief. May send project content to the configured model and modify files. Obtain explicit permission first.','dir model agent timeoutMinutes'],

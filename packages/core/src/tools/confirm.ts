@@ -1,3 +1,4 @@
+import { verifiedLogs } from '../verification.js';
 /**
  * `dwguard_confirm` — record the user's decision on an acceptance report.
  *
@@ -60,6 +61,10 @@ export function createConfirmTool(options: Options, ctx: HostServices): ToolDefi
         return fail('还没有通过的审计，不能确认。', {
           next: '先完成 `dwguard_audit`（四维通过）并生成验收报告。'
         });
+      }
+      const verified = await verifiedLogs(paths, snapshot.spec.specVersion);
+      if (verified.errors.length || (snapshot.audit.value.sourceStamp && snapshot.audit.value.sourceStamp !== verified.stamp)) {
+        return fail('源码或检查结果已变化，请重新审计。', {detail:verified.errors.join('\n')});
       }
       const report = `${paths.artifactsDir}/acceptance-report.md`;
       if (!(await fileExists(report))) {

@@ -1,9 +1,12 @@
+import { withFileLock } from '../lockfile.js';
+import { charge, atLimit, budgetStop } from '../budget.js';
+import { lightAudit } from '../packet.js';
+import { requiredInt } from './args.js';
+import { verifiedLogs, sourceStamp } from '../verification.js';
 /**
  * `dwguard_audit` — the independent delivery audit and its two exits.
  *
- * A passing audit writes the acceptance report; a failing one writes the rework
- * order and puts it on the outbox. There is no third exit: a partially verified
- * pack is a failure.
+ * Pass, request rework, or stop for human review once the budget is exhausted.
  *
  * @module dwguard-hmos-core/tools/audit
  */
@@ -332,9 +335,11 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
     description:
       'Record the external delivery audit: one check per acceptance criterion with the evidence you gathered yourself (screenshot path, layout tree, log excerpt, measurement) plus any extra findings. ' +
       'The gate needs every must criterion checked, all four dimensions assessed, and no open blocker/major finding. ' +
-      'Pass writes `artifacts/acceptance-report.md`; fail writes `tasks/rework-<n>.md` and appends it to the outbox. ' +
+      'Use a fresh reviewer with only the review packet. On budget exhaustion, stop and ask a human. For a lightScan use one L-01 check. ' +
       '绝不把 DevEco Code 的自验证结论当作唯一依据。',
     parameters: {
+      lightScan: {type:'integer', minimum:1, description:'轻量扫描编号。只审计一次 L-01，不修改完整任务状态。'},
+      tokensUsed: {type:'integer', minimum:1, description:'自上次审计以来执行及审计消耗的增量 token 数。缺省按审计提交 UTF-8 字节数估算。'},
       checks: {
         type: 'array',
         required: true,
@@ -461,260 +466,292 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
     async execute(rawArgs: unknown, exec: ToolRunContext): Promise<ToolResult> {
       const args = asRecord(rawArgs, TOOL);
       const paths = await pathsOf(exec, { options, ctx }, TOOL);
-      const pack = await requireSpec(paths, options, TOOL);
-      const policy = options.device;
-      const profile = await readProfile(paths);
-      const compares = await readCompareResults(paths, pack.specVersion);
-      let designCards: Map<string, DesignCard> | undefined;
-      try {
-        const designManifest = await readDesignManifest(paths);
-        if (designManifest !== null) {
-          designCards = new Map(designManifest.cards.map((card) => [card.id, card]));
+      return withFileLock(paths.shared + '/.audit.lock', async () => {
+        if (args.lightScan !== undefined) {
+          return lightAudit(paths, requiredInt(args, 'lightScan', TOOL, Number.MAX_SAFE_INTEGER),
+            normalizeChecks(parseChecks(args)), normalizeFindings(parseFindings(args)));
         }
-      } catch (error) {
-        if (!(error instanceof DesignLibraryError)) throw error;
-      }
-      const checks = applyRequiredEvidenceVerdicts(
-        pack,
-        applyAssertionVerdicts(pack, normalizeChecks(parseChecks(args)))
-      );
-      const findings = normalizeFindings(parseFindings(args));
-      const note = optionalString(args, 'note', TOOL, 2000) ?? '';
-      const now = nowIso();
-      // 0.6.3 C: hard stop when the round's audit budget is exhausted.
-      const budgetState = await readState(paths, now);
-      const auditsUsed = budgetState.roundAudits ?? 0;
-      if (auditsUsed >= options.maxAuditRounds) {
-        return fail(`本轮审计轮次已用尽（${auditsUsed}/${options.maxAuditRounds}），停止继续审计。`, {
-          detail: '继续提交审计不会自动产生新证据；请先与用户确认方向，或调整 `maxAuditRounds` 后开新轮。',
-          next: '停线：把未解决的问题交给用户拍板，或修完返工项后调整配置重开一轮。'
+        const pack = await requireSpec(paths, options, TOOL);
+        const policy = options.device;
+        const profile = await readProfile(paths);
+        const compares = await readCompareResults(paths, pack.specVersion);
+        let designCards: Map<string, DesignCard> | undefined;
+        try {
+          const designManifest = await readDesignManifest(paths);
+          if (designManifest !== null) {
+            designCards = new Map(designManifest.cards.map((card) => [card.id, card]));
+          }
+        } catch (error) {
+          if (!(error instanceof DesignLibraryError)) throw error;
+        }
+        const checks = applyRequiredEvidenceVerdicts(
+          pack,
+          applyAssertionVerdicts(pack, normalizeChecks(parseChecks(args)))
+        );
+        const findings = normalizeFindings(parseFindings(args));
+        const note = optionalString(args, 'note', TOOL, 2000) ?? '';
+        const now = nowIso();
+        // 0.6.3 C: hard stop when the round's audit budget is exhausted.
+        const budgetState = await readState(paths, now);
+        const stop = budgetStop(budgetState, options);
+        if (stop) return stop;
+        const budget = charge(budgetState, args);
+        const verified = await verifiedLogs(paths, pack.specVersion);
+        const reviewPacket = await readTextOrNull(paths.artifactsDir + '/review-v' + pack.specVersion + '.json');
+        if (reviewPacket && JSON.parse(reviewPacket)?.buildLogs?.stamp !== verified.stamp) {
+          return fail('审计包对应的源码已变化，请重新生成独立审计包。');
+        }
+        const id = await nextIndex(paths.artifactsDir, 'audit');
+        const devices = collectDeviceEvidence(checks).map((device) => {
+          const pooled = policy.pool.find((entry) => entry.sn === device.sn);
+          return {
+            sn: device.sn,
+            family: device.family,
+            ...(pooled?.apiLevel === undefined ? {} : { apiLevel: pooled.apiLevel }),
+            ...(pooled?.kind === undefined ? {} : { kind: pooled.kind })
+          };
         });
-      }
-      const id = await nextIndex(paths.artifactsDir, 'audit');
-      const devices = collectDeviceEvidence(checks).map((device) => {
-        const pooled = policy.pool.find((entry) => entry.sn === device.sn);
-        return {
-          sn: device.sn,
-          family: device.family,
-          ...(pooled?.apiLevel === undefined ? {} : { apiLevel: pooled.apiLevel }),
-          ...(pooled?.kind === undefined ? {} : { kind: pooled.kind })
-        };
-      });
 
-      // Evidence first: a check that names a file must prove the file exists,
-      // and the bundle is written before any verdict can be recorded.
-      try {
-        const observationErrors: string[] = [];
-        for (const check of checks) {
-          const ref = check.measurement?.observationRef;
-          if (ref === undefined) continue;
-          const observation = await readObservation(paths, ref);
-          if (observation === null) {
-            observationErrors.push(`\`${check.criterionId}\` 的 observationRef \`${ref}\` 不存在或格式不正确。`);
-            continue;
-          }
-          if (check.device !== undefined && observation.device !== undefined && observation.device !== check.device) {
-            observationErrors.push(
-              `\`${check.criterionId}\` 的 observationRef 属于设备 \`${observation.device}\`，不是声明的 \`${check.device}\`。`
-            );
-          }
-          if (observation.specVersion !== undefined && observation.specVersion !== pack.specVersion) {
-            observationErrors.push(
-              `\`${check.criterionId}\` 的 observationRef 属于 spec v${observation.specVersion}，不是当前 v${pack.specVersion}。`
-            );
-          }
-          if (observation.action === 'uiassert') {
-            const uiFile = observation.files
-              .map((file) => file.path)
-              .find((file) => /(?:^|\/)uiassert(?:-matrix|-\d+-[^/]+)?\.json$/.test(file));
-            if (uiFile === undefined) {
-              observationErrors.push(`\`${check.criterionId}\` 的 uiassert observation 没有 uiassert.json。`);
-            } else {
-              const uiError = await validateUiAssertEvidence(paths, uiFile);
-              if (uiError !== null) {
-                observationErrors.push(`\`${check.criterionId}\` 的 uiassert 断言：${uiError}。`);
+        // Evidence first: a check that names a file must prove the file exists,
+        // and the bundle is written before any verdict can be recorded.
+        try {
+          const observationErrors: string[] = [];
+          for (const check of checks) {
+            const ref = check.measurement?.observationRef;
+            if (ref === undefined) continue;
+            const observation = await readObservation(paths, ref);
+            if (observation === null) {
+              observationErrors.push(`\`${check.criterionId}\` 的 observationRef \`${ref}\` 不存在或格式不正确。`);
+              continue;
+            }
+            if (check.device !== undefined && observation.device !== undefined && observation.device !== check.device) {
+              observationErrors.push(
+                `\`${check.criterionId}\` 的 observationRef 属于设备 \`${observation.device}\`，不是声明的 \`${check.device}\`。`
+              );
+            }
+            if (observation.specVersion !== undefined && observation.specVersion !== pack.specVersion) {
+              observationErrors.push(
+                `\`${check.criterionId}\` 的 observationRef 属于 spec v${observation.specVersion}，不是当前 v${pack.specVersion}。`
+              );
+            }
+            if (observation.action === 'uiassert') {
+              const uiFile = observation.files
+                .map((file) => file.path)
+                .find((file) => /(?:^|\/)uiassert(?:-matrix|-\d+-[^/]+)?\.json$/.test(file));
+              if (uiFile === undefined) {
+                observationErrors.push(`\`${check.criterionId}\` 的 uiassert observation 没有 uiassert.json。`);
+              } else {
+                const uiError = await validateUiAssertEvidence(paths, uiFile);
+                if (uiError !== null) {
+                  observationErrors.push(`\`${check.criterionId}\` 的 uiassert 断言：${uiError}。`);
+                }
               }
             }
           }
-        }
-        if (observationErrors.length > 0) {
-          return fail('Observation 校验失败。', {
-            detail: observationErrors.map((error) => `- ${error}`).join('\n'),
-            next: '重新用采集器（dwguard_deveco screenshot/layout）生成 observation，或改交 evidenceFiles。'
-          });
-        }
-        const missing = await missingEvidence(paths, checks);
-        if (missing.length > 0) {
-          return fail(`证据文件不存在：${missing.join('、')}。本次审计未记录。`, {
-            detail: missing.map((file) => `- \`${file}\``).join('\n'),
-            next: '先把证据取到 `.shared/` 下，再重新调用 `dwguard_audit`。'
-          });
-        }
-        const uiAssertErrors: string[] = [];
-        for (const check of checks) {
-          for (const file of check.evidenceFiles ?? []) {
-            if (!/(?:^|\/)uiassert(?:-matrix|-\d+-[^/]+)?\.json$/.test(file)) continue;
-            const uiError = await validateUiAssertEvidence(paths, resolve(paths.shared, file));
-            if (uiError !== null) uiAssertErrors.push(`\`${check.criterionId}\` 的 \`${file}\`：${uiError}`);
+          if (observationErrors.length > 0) {
+            return fail('Observation 校验失败。', {
+              detail: observationErrors.map((error) => `- ${error}`).join('\n'),
+              next: '重新用采集器（dwguard_deveco screenshot/layout）生成 observation，或改交 evidenceFiles。'
+            });
           }
+          const missing = await missingEvidence(paths, checks);
+          if (missing.length > 0) {
+            return fail(`证据文件不存在：${missing.join('、')}。本次审计未记录。`, {
+              detail: missing.map((file) => `- \`${file}\``).join('\n'),
+              next: '先把证据取到 `.shared/` 下，再重新调用 `dwguard_audit`。'
+            });
+          }
+          const uiAssertErrors: string[] = [];
+          for (const check of checks) {
+            for (const file of check.evidenceFiles ?? []) {
+              if (!/(?:^|\/)uiassert(?:-matrix|-\d+-[^/]+)?\.json$/.test(file)) continue;
+              const uiError = await validateUiAssertEvidence(paths, resolve(paths.shared, file));
+              if (uiError !== null) uiAssertErrors.push(`\`${check.criterionId}\` 的 \`${file}\`：${uiError}`);
+            }
+          }
+          if (uiAssertErrors.length > 0) {
+            return fail('uiassert 证据校验失败。', {
+              detail: uiAssertErrors.map((error) => `- ${error}`).join('\n'),
+              next: '重新运行失败的 uiassert；只有 passed=true 的 uiassert.json 才能作为通过证据。'
+            });
+          }
+          await writeEvidenceBundle(paths, id, pack.specVersion, checks, now);
+        } catch (error) {
+          if (error instanceof EvidenceError) return fail(`证据路径非法：${error.message}`);
+          throw error;
         }
-        if (uiAssertErrors.length > 0) {
-          return fail('uiassert 证据校验失败。', {
-            detail: uiAssertErrors.map((error) => `- ${error}`).join('\n'),
-            next: '重新运行失败的 uiassert；只有 passed=true 的 uiassert.json 才能作为通过证据。'
+
+        if (await sourceStamp(paths) !== verified.stamp || (await readState(paths,now)).specVersion !== pack.specVersion)
+          return fail('审计期间工程或任务包发生变化，请重新取证。');
+        const manual = gateDelivery(pack, checks, findings, policy, profile, designCards, options.strictEvidence);
+        const errors = [...manual.errors, ...verified.errors];
+        if (budget.tokens > options.maxAuditTokens) errors.push('审计 token 预算已超出上限。');
+        const baseGate = {...manual, pass: manual.pass && errors.length === 0, errors, warnings:[...manual.warnings,...verified.warnings]};
+        const failedCompares = compares.filter((compare) => !compare.pass);
+        const gate =
+          failedCompares.length === 0
+            ? baseGate
+            : {
+                ...baseGate,
+                warnings: [
+                  ...baseGate.warnings,
+                  ...failedCompares.map(
+                    (compare) =>
+                      `审美基线 compare 未通过（${compare.page} · ${compare.state}，${compare.rows.filter((row) => row.verdict === 'fail').length} 项超差）：若这是用户要求的新设计，需在用户确认后重建基线；否则按回归记为 finding。`
+                  )
+                ]
+              };
+        const coverage = summarizeCoverage(pack, checks, policy);
+        const dimensions = summarizeDimensions(pack, checks);
+        const aestheticRefs = collectAestheticRefs(pack, checks, profile);
+        const aesthetic: AestheticAuditSummary = {
+          profileRefs: aestheticRefs,
+          ...(compares.length === 0 ? {} : { compares })
+        };
+        const designRefs = collectDesignRefs(pack, checks, designCards);
+        const antiPatternRefs = collectAntiPatternRefs(pack, checks, designCards);
+        const principleRefs = collectPrincipleRefs(pack, checks, designCards);
+        const design: DesignAuditSummary | undefined =
+          designRefs.length === 0 && antiPatternRefs.length === 0 && principleRefs.length === 0
+            ? undefined
+            : {
+                refs: designRefs,
+                ...(antiPatternRefs.length === 0 ? {} : { antiPatterns: antiPatternRefs }),
+                ...(principleRefs.length === 0 ? {} : { principles: principleRefs })
+              };
+        const report: AuditReport = {
+          id,
+          stage: 'delivery',
+          budget,
+          deterministic: verified.errors,
+          sourceStamp: verified.stamp,
+          createdAt: now,
+          specVersion: pack.specVersion,
+          note,
+          checks,
+          findings,
+          gate,
+          coverage,
+          dimensions,
+          devices,
+          aesthetic,
+          ...(design === undefined ? {} : { design })
+        };
+
+        await ensureShared(paths);
+        await writeTextAtomic(
+          `${paths.artifactsDir}/audit-${id}.md`,
+          renderAuditMarkdown(report, pack, paths, policy, profile, designCards)
+        );
+        await writeTextAtomic(`${paths.artifactsDir}/audit-${id}.json`, `${JSON.stringify(report, null, 2)}\n`);
+        // Calibration ledger: every gate verdict is a data point.
+        await appendCalibration(paths, {
+          kind: 'audit',
+          at: now,
+          specVersion: pack.specVersion,
+          round: pack.iteration,
+          auditId: id,
+          pass: gate.pass,
+          dimensions: dimensionVerdicts(pack, checks)
+        });
+
+        const dimTable = table(
+          ['维度', '判据', '已取证', '通过'],
+          dimensions.map((row) => [
+            DIMENSION_LABELS[row.dimension],
+            String(row.criteria),
+            String(row.assessed),
+            String(row.passed)
+          ])
+        );
+        const files = [
+          displayPath(paths, `${paths.artifactsDir}/audit-${id}.md`),
+          displayPath(paths, `${paths.artifactsDir}/audit-${id}.json`),
+          displayPath(paths, `${paths.artifactsDir}/audit-${id}/manifest.json`)
+        ];
+        const deviceLine =
+          policy.mode === 'matrix'
+            ? `设备矩阵：${policy.matrix.length} 族（${policy.matrix.join(' / ')}）· 并发上限 ${policy.maxConcurrency} · 本轮设备 ${devices.length} 台`
+            : `设备：单机验证（主机内存 ${policy.hostMemoryGb}GB，< ${policy.matrixMinMemoryGb}GB 不启用矩阵）`;
+
+        if (gate.pass) {
+          const acceptance = renderAcceptanceMarkdown(report, pack, paths, policy, profile, designCards);
+          await writeTextAtomic(`${paths.artifactsDir}/acceptance-report.md`, acceptance);
+          await clearDesignReworkQueue(paths);
+          await clearAuditProgress(paths, pack.specVersion);
+          await updateState(paths, now, (current) => ({
+            ...current,
+            audits: current.audits + 1,
+            roundAudits: (current.roundAudits ?? 0) + 1,
+            budgetAudits: budget.rounds, auditTokens: budget.tokens,
+            phase: 'accepted'
+          }));
+          return ok(`审计 #${id} 通过：${coverageLine(coverage)}。`, {
+            detail: [dimTable, '', deviceLine, '', acceptance].join('\n'),
+            files: [...files, displayPath(paths, `${paths.artifactsDir}/acceptance-report.md`)],
+            next: '把验收报告交给用户确认；确认后用 `dwguard_knowledge` 沉淀本轮经验，再开始下一轮需求。'
           });
         }
-        await writeEvidenceBundle(paths, id, pack.specVersion, checks, now);
-      } catch (error) {
-        if (error instanceof EvidenceError) return fail(`证据路径非法：${error.message}`);
-        throw error;
-      }
 
-      const baseGate = gateDelivery(pack, checks, findings, policy, profile, designCards, options.strictEvidence);
-      const failedCompares = compares.filter((compare) => !compare.pass);
-      const gate =
-        failedCompares.length === 0
-          ? baseGate
-          : {
-              ...baseGate,
-              warnings: [
-                ...baseGate.warnings,
-                ...failedCompares.map(
-                  (compare) =>
-                    `审美基线 compare 未通过（${compare.page} · ${compare.state}，${compare.rows.filter((row) => row.verdict === 'fail').length} 项超差）：若这是用户要求的新设计，需在用户确认后重建基线；否则按回归记为 finding。`
-                )
-              ]
-            };
-      const coverage = summarizeCoverage(pack, checks, policy);
-      const dimensions = summarizeDimensions(pack, checks);
-      const aestheticRefs = collectAestheticRefs(pack, checks, profile);
-      const aesthetic: AestheticAuditSummary = {
-        profileRefs: aestheticRefs,
-        ...(compares.length === 0 ? {} : { compares })
-      };
-      const designRefs = collectDesignRefs(pack, checks, designCards);
-      const antiPatternRefs = collectAntiPatternRefs(pack, checks, designCards);
-      const principleRefs = collectPrincipleRefs(pack, checks, designCards);
-      const design: DesignAuditSummary | undefined =
-        designRefs.length === 0 && antiPatternRefs.length === 0 && principleRefs.length === 0
-          ? undefined
-          : {
-              refs: designRefs,
-              ...(antiPatternRefs.length === 0 ? {} : { antiPatterns: antiPatternRefs }),
-              ...(principleRefs.length === 0 ? {} : { principles: principleRefs })
-            };
-      const report: AuditReport = {
-        id,
-        stage: 'delivery',
-        createdAt: now,
-        specVersion: pack.specVersion,
-        note,
-        checks,
-        findings,
-        gate,
-        coverage,
-        dimensions,
-        devices,
-        aesthetic,
-        ...(design === undefined ? {} : { design })
-      };
-
-      await ensureShared(paths);
-      await writeTextAtomic(
-        `${paths.artifactsDir}/audit-${id}.md`,
-        renderAuditMarkdown(report, pack, paths, policy, profile, designCards)
-      );
-      await writeTextAtomic(`${paths.artifactsDir}/audit-${id}.json`, `${JSON.stringify(report, null, 2)}\n`);
-      // Calibration ledger: every gate verdict is a data point.
-      await appendCalibration(paths, {
-        kind: 'audit',
-        at: now,
-        specVersion: pack.specVersion,
-        round: pack.iteration,
-        auditId: id,
-        pass: gate.pass,
-        dimensions: dimensionVerdicts(pack, checks)
-      });
-
-      const dimTable = table(
-        ['维度', '判据', '已取证', '通过'],
-        dimensions.map((row) => [
-          DIMENSION_LABELS[row.dimension],
-          String(row.criteria),
-          String(row.assessed),
-          String(row.passed)
-        ])
-      );
-      const files = [
-        displayPath(paths, `${paths.artifactsDir}/audit-${id}.md`),
-        displayPath(paths, `${paths.artifactsDir}/audit-${id}.json`),
-        displayPath(paths, `${paths.artifactsDir}/audit-${id}/manifest.json`)
-      ];
-      const deviceLine =
-        policy.mode === 'matrix'
-          ? `设备矩阵：${policy.matrix.length} 族（${policy.matrix.join(' / ')}）· 并发上限 ${policy.maxConcurrency} · 本轮设备 ${devices.length} 台`
-          : `设备：单机验证（主机内存 ${policy.hostMemoryGb}GB，< ${policy.matrixMinMemoryGb}GB 不启用矩阵）`;
-
-      if (gate.pass) {
-        const acceptance = renderAcceptanceMarkdown(report, pack, paths, policy, profile, designCards);
-        await writeTextAtomic(`${paths.artifactsDir}/acceptance-report.md`, acceptance);
-        await clearDesignReworkQueue(paths);
+        if (atLimit(budget, options)) {
+          const handoff = paths.artifactsDir + '/handoff-' + id + '.md';
+          const text = ['# 返工单已停止，等待人工复核', '', '任务包 v' + pack.specVersion,
+            '累计 ' + budget.rounds + ' 轮，' + budget.tokens + ' tokens（含估算时以审计 JSON 中的 budget.source 为准）', ...gate.errors].join('\n');
+          await writeTextAtomic(handoff, text);
+          await clearDesignReworkQueue(paths);
+          await clearAuditProgress(paths, pack.specVersion);
+          await updateState(paths, now, current => ({
+            ...current, audits: current.audits + 1, roundAudits:(current.roundAudits ?? 0) + 1,
+            budgetAudits:budget.rounds, auditTokens:budget.tokens, phase:'handoff'
+          }));
+          return fail('审计未通过，预算已达上限，停止自动返工。', {
+            files:[...files,displayPath(paths,handoff)], detail:text, next:'交给人工复核，禁止自动派发。'
+          });
+        }
+        const reworkPath = `${paths.tasksDir}/rework-${id}.md`;
+        const suggestions = buildReworkSuggestions(pack, checks);
+        if (suggestions.length === 0) {
+          await clearDesignReworkQueue(paths);
+        } else {
+          await writeDesignReworkQueue(paths, {
+            schemaVersion: 1,
+            specVersion: pack.specVersion,
+            auditId: id,
+            createdAt: now,
+            suggestions
+          });
+        }
+        const rework = renderReworkMarkdown(report, pack, paths, designCards, suggestions);
+        await writeTextAtomic(reworkPath, rework);
+        await appendOutboxDsh(
+          paths,
+          `rework #${id} · 审计未通过`,
+          [
+            `${gate.errors.map((error) => `- ${error}`).join('\n')}`,
+            '',
+            `返工单：\`${displayPath(paths, reworkPath)}\``,
+            ...(suggestions.length === 0
+              ? []
+              : ['', '**下一轮设计检索建议**', ...suggestions.map((suggestion) => `- \`${suggestion.criterionId}\`：\`${suggestion.query}\``)]),
+            ...(suggestions.length === 0 ? [] : ['', `参考队列：\`${displayPath(paths, paths.designReworkQueue)}\`（下一轮 brief 自动带入）`])
+          ].join('\n'),
+          now,
+          { kind: 'rework', id: `r-${id}`, from: 'dsh', to: 'deveco' }
+        );
         await clearAuditProgress(paths, pack.specVersion);
         await updateState(paths, now, (current) => ({
           ...current,
           audits: current.audits + 1,
-        roundAudits: (current.roundAudits ?? 0) + 1,
-          phase: 'accepted'
+          roundAudits: (current.roundAudits ?? 0) + 1,
+          budgetAudits: budget.rounds, auditTokens: budget.tokens,
+          phase: 'rework'
         }));
-        return ok(`审计 #${id} 通过：${coverageLine(coverage)}。`, {
-          detail: [dimTable, '', deviceLine, '', acceptance].join('\n'),
-          files: [...files, displayPath(paths, `${paths.artifactsDir}/acceptance-report.md`)],
-          next: '把验收报告交给用户确认；确认后用 `dwguard_knowledge` 沉淀本轮经验，再开始下一轮需求。'
+        return fail(`审计 #${id} 未通过：${gate.errors.length} 条闸门问题。`, {
+          detail: [dimTable, '', deviceLine, '', rework].join('\n'),
+          files: [...files, displayPath(paths, reworkPath)],
+          next: '把返工单交给 DevEco Code（或让它在 Goal 模式读该文件），修完再 `dwguard_audit`。'
         });
-      }
-
-      const reworkPath = `${paths.tasksDir}/rework-${id}.md`;
-      const suggestions = buildReworkSuggestions(pack, checks);
-      if (suggestions.length === 0) {
-        await clearDesignReworkQueue(paths);
-      } else {
-        await writeDesignReworkQueue(paths, {
-          schemaVersion: 1,
-          specVersion: pack.specVersion,
-          auditId: id,
-          createdAt: now,
-          suggestions
-        });
-      }
-      const rework = renderReworkMarkdown(report, pack, paths, designCards, suggestions);
-      await writeTextAtomic(reworkPath, rework);
-      await appendOutboxDsh(
-        paths,
-        `rework #${id} · 审计未通过`,
-        [
-          `${gate.errors.map((error) => `- ${error}`).join('\n')}`,
-          '',
-          `返工单：\`${displayPath(paths, reworkPath)}\``,
-          ...(suggestions.length === 0
-            ? []
-            : ['', '**下一轮设计检索建议**', ...suggestions.map((suggestion) => `- \`${suggestion.criterionId}\`：\`${suggestion.query}\``)]),
-          ...(suggestions.length === 0 ? [] : ['', `参考队列：\`${displayPath(paths, paths.designReworkQueue)}\`（下一轮 brief 自动带入）`])
-        ].join('\n'),
-        now,
-        { kind: 'rework', id: `r-${id}`, from: 'dsh', to: 'deveco' }
-      );
-      await clearAuditProgress(paths, pack.specVersion);
-      await updateState(paths, now, (current) => ({
-        ...current,
-        audits: current.audits + 1,
-        roundAudits: (current.roundAudits ?? 0) + 1,
-        phase: 'rework'
-      }));
-      return fail(`审计 #${id} 未通过：${gate.errors.length} 条闸门问题。`, {
-        detail: [dimTable, '', deviceLine, '', rework].join('\n'),
-        files: [...files, displayPath(paths, reworkPath)],
-        next: '把返工单交给 DevEco Code（或让它在 Goal 模式读该文件），修完再 `dwguard_audit`。'
-      });
+      }, 30000, 300000);
     },
     presentCall(args) {
       return presentCall('Audit · 外部验收', 'other', args);

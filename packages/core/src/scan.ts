@@ -9,8 +9,8 @@
  * @module dwguard-hmos-core/scan
  */
 
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join, relative, resolve, isAbsolute } from 'node:path';
+import { readdir, readFile, stat, lstat } from 'node:fs/promises';
+import { basename, join, relative, resolve, isAbsolute } from 'node:path';
 
 import type { Dimension } from './model.js';
 
@@ -173,7 +173,9 @@ async function collectFiles(root: string, sinceMs?: number): Promise<string[]> {
       files.push(path);
     }
   };
-  await walk(root);
+  const entry = await lstat(root).catch(() => null);
+  if (entry?.isFile() && /\.(ets|ts)$/.test(root) && entry.size <= MAX_BYTES) return [root];
+  if (entry?.isDirectory()) await walk(root);
   return files;
 }
 
@@ -223,7 +225,7 @@ export async function scanWorkspace(
   let scanned = 0;
 
   for (const file of files) {
-    const rel = relative(root, file).replace(/\\/g, '/');
+    const rel = file === root ? basename(file) : relative(root, file).replace(/\\/g, '/');
     let text: string;
     try {
       text = await readFile(file, 'utf8');

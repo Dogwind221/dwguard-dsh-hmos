@@ -47,6 +47,7 @@ export interface Options {
   readonly designPrincipleCards: number;
   /** Audit rounds allowed per round (hard stop). */
   readonly maxAuditRounds: number;
+  readonly maxAuditTokens: number;
   /** Design searches allowed per round (hard stop). */
   readonly maxDesignSearches: number;
   /** 0.8.5: optional bearer token for the board route. */
@@ -113,6 +114,7 @@ const DEFAULTS: Options = {
   designBrandCards: 3,
   designPrincipleCards: 3,
   maxAuditRounds: 5,
+  maxAuditTokens: 32000,
   maxDesignSearches: 12,
   harnessMaxRetries: 3,
   boardToken: '',
@@ -208,6 +210,7 @@ export function resolveOptions(raw: unknown): Options {
     designBriefCards: positiveInt(input['designBriefCards'], DEFAULTS.designBriefCards, 1),
     designBrandCards: positiveInt(input['designBrandCards'], DEFAULTS.designBrandCards, 0),
     designPrincipleCards: positiveInt(input['designPrincipleCards'], DEFAULTS.designPrincipleCards, 0),
+    maxAuditTokens: positiveInt(input['maxAuditTokens'], DEFAULTS.maxAuditTokens, 1),
     maxAuditRounds: positiveInt(input['maxAuditRounds'], DEFAULTS.maxAuditRounds, 1),
     maxDesignSearches: positiveInt(input['maxDesignSearches'], DEFAULTS.maxDesignSearches, 1),
     harnessMaxRetries: positiveInt(input['harnessMaxRetries'], DEFAULTS.harnessMaxRetries, 1),

@@ -41,6 +41,8 @@ export async function readState(paths: SharedPaths, now: string): Promise<Shared
     audits: num('audits', base.audits),
     roundDispatches: num('roundDispatches', 0),
     roundAudits: num('roundAudits', 0),
+    budgetAudits: num('budgetAudits', num('roundAudits', 0)),
+    auditTokens: num('auditTokens', 0),
     roundDesignSearches: num('roundDesignSearches', 0),
     designSearches: num('designSearches', 0),
     inboxCursor: num('inboxCursor', base.inboxCursor),

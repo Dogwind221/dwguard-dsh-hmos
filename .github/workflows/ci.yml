@@ -38,6 +38,8 @@ jobs:
         run: git diff --exit-code -- plugins/dwguard-dsh-hmos/lib plugins/dwguard-gpt-hmos/dist
       - name: Test
         run: npm test
+      - name: Replay ArkTS defect and repair through the light server
+        run: npm run demo:arkts
       - name: Verify packed DevEco, core, CLI and MCP server
         run: npm run verify:toolchain
       - name: Verify GPT desktop, npm and directory artifacts
