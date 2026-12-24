@@ -1,6 +1,6 @@
 {
   "name": "dwguard-gpt-hmos",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "DwGuard for HarmonyOS in Codex and ChatGPT desktop",
@@ -22,9 +22,9 @@
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "^8.17.1",
-    "dwguard-hmos-core": "0.1.1",
+    "dwguard-hmos-core": "0.2.0",
     "zod": "^4.2.0",
-    "dwguard-hmos-mcp": "0.1.0"
+    "dwguard-hmos-mcp": "0.2.0"
   },
   "devDependencies": {
     "esbuild": "^0.27.0",

@@ -1,12 +1,12 @@
-# DwGuard HMOS · Codex 插件 0.2.1
+# DwGuard HMOS · Codex 插件 0.3.0
 
 DwGuard 帮你在交付前发现鸿蒙应用里编译不过、行为不符或缺少验收证据的改动。
 它适合用 Codex、DeepSeek Harness 或其他 MCP 客户端编写 ArkTS 的开发者和团队。
 直接让 Agent 写代码时，你还得自己核对结果，DwGuard 会先用工具检查，再让独立审计者按事先约定的要求复核，列出哪里没通过、为什么以及如何重验。
 
-[查看轻量模式和真实 ArkTS 复现步骤](https://github.com/Dogwind221/dwguard-dsh-hmos#readme)。以下功能以本地源码构建为准。
+[查看轻量模式和真实 ArkTS 复现步骤](https://github.com/Dogwind221/dwguard-dsh-hmos#readme)。
 
-[Windows 0.2.1 安装包](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/dwguard-gpt-hmos-0.2.1.zip) · [版本说明与校验文件](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · [共享核心源码](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/packages/core) · [DSH 插件](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.1.1/plugins/dwguard-dsh-hmos)
+[Windows 0.3.0 安装包](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.2.0/dwguard-gpt-hmos-0.3.0.zip) · [版本说明与校验文件](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.2.0) · [共享核心源码](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.2.0/packages/core) · [DSH 插件](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/v1.2.0/plugins/dwguard-dsh-hmos)
 
 [隐私说明](docs/privacy.md) · [使用条款](docs/terms.md) · [目录版演示录像](https://github.com/Dogwind221/dwguard-gpt-hmos/releases/download/v0.2.0/DwGuard-HMOS-walkthrough.mp4)
 
@@ -70,15 +70,15 @@ codex plugin add dwguard-gpt-hmos@dwguard
 
 ## 从 npm 使用 MCP 服务
 
-支持 stdio 的客户端可以直接使用 [dwguard-gpt-hmos@0.2.1](https://www.npmjs.com/package/dwguard-gpt-hmos/v/0.2.1)。安装前可先运行以下命令查看参数。
+支持 stdio 的客户端可以直接使用 [dwguard-gpt-hmos@0.3.0](https://www.npmjs.com/package/dwguard-gpt-hmos/v/0.3.0)。安装前可先运行以下命令查看参数。
 
 ```sh
-npx -y dwguard-gpt-hmos@0.2.1 --help
+npx -y dwguard-gpt-hmos@0.3.0 --help
 ```
 
 在客户端的 MCP 配置中指定可信工程的绝对路径，参见 [npm 配置示例](docs/npm.md)。插件已内置核心，无需另装依赖。要使用 Codex 左上角「更多」中的工作台入口，请按上面的 Windows 插件安装步骤操作，避免重复注册。
 
-本版内置共享核心 0.1.1。它和 DSH 1.1.1 使用同一份工作区源码。
+本版内置共享核心 0.2.0。它和 DSH 1.2.0 使用同一份工作区源码。
 
 ## 试用流程
 

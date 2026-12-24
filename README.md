@@ -15,7 +15,7 @@ npm ci
 node examples/arkts-label/run.mjs
 ```
 
-**版本提示**　以下新模式使用本分支源码。已发布的 v1.1.1 及其 npm 包还不含这些选项。[变更记录](CHANGELOG.md)
+**v1.2.0** 支持轻量模式、独立审计和返工预算。[变更记录](CHANGELOG.md)
 
 ## 选一种用法
 
@@ -62,9 +62,9 @@ node /path/to/dwguard/plugins/dwguard-gpt-hmos/dist/server.mjs --workspace /path
 
 ## Downloads and package layout
 
-[DwGuard HMOS v1.1.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.1.1) · [Codex Windows 0.2.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/dwguard-gpt-hmos-0.2.1.zip) · [Release checksums](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.1.1/SHA256SUMS.txt)
+[DwGuard HMOS v1.2.0](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.2.0) · [Codex Windows 0.3.0](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.2.0/dwguard-gpt-hmos-0.3.0.zip) · [Release checksums](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.2.0/SHA256SUMS.txt)
 
-This release pairs DSH 1.1.1 and GPT 0.2.1 with Core 0.1.1 and DevEco, CLI and MCP 0.1.0. The adapters share the same knowledge base and workflow engine.
+This release pairs DSH 1.2.0 and GPT 0.3.0 with Core and MCP 0.2.0, DevEco and CLI 0.1.0. The adapters share the same knowledge base and workflow engine.
 
 | Package | Purpose |
 | --- | --- |

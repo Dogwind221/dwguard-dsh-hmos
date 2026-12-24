@@ -6,6 +6,11 @@ All notable changes to this plugin are recorded here. The format follows
 
 > English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
 
+## 1.2.0 — 2026-12-24
+
+- 新增单文件轻量审计与独立审计包。完整审计核实构建、lint 和 API 兼容性证据，超出返工预算时交由人工复核。
+- Adds single-file reviews and isolated review packets. Full reviews check current build, lint and API compatibility evidence. Budget limits stop automatic rework and request human review.
+
 ## 1.1.1 — 2026-12-20
 
 - DSH 与 GPT 0.2.1共用核心 0.1.1。改进同进程锁等待、Windows 工具启动和无效布局取证处理。

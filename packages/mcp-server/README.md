@@ -1,8 +1,8 @@
 # dwguard-hmos-mcp
 
-本地源码构建支持 `--light`（只提供扫描和审计）和 `--review-only`（只提供独立审计包）。这两个选项互斥。使用 `--max-audit-rounds` 和 `--max-audit-tokens` 配置完整流程的预算。
+服务支持 `--light`（只提供扫描和审计）和 `--review-only`（只提供独立审计包）。这两个选项互斥。使用 `--max-audit-rounds` 和 `--max-audit-tokens` 配置完整流程的预算。
 
-独立 stdio MCP 服务 0.1.0，要求 Node.js 20 以上。默认提供 17 个工具，覆盖任务包、预审、派发、设备取证、设计库和验收。GPT 工作台、侧栏、目录版操作拆分由 GPT 适配器单独注册。
+独立 stdio MCP 服务 0.2.0，要求 Node.js 20 以上。默认提供 17 个工具，覆盖任务包、预审、派发、设备取证、设计库和验收。GPT 工作台、侧栏、目录版操作拆分由 GPT 适配器单独注册。
 
 ## 配置
 

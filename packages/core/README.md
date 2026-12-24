@@ -1,6 +1,6 @@
 # dwguard-hmos-core
 
-供 DwGuard DSH 和 GPT 适配器共用的 HarmonyOS 工作流与验收实现。基于 [dwguard-dsh-hmos 1.0.9](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/2db0742f5ae3400f35c69bda51c425521aafb8cb) 抽取。保留原 MIT 许可。[npm 0.1.1](https://www.npmjs.com/package/dwguard-hmos-core/v/0.1.1) 依赖 dwguard-hmos-deveco 0.1.0。
+供 DwGuard DSH 和 GPT 适配器共用的 HarmonyOS 工作流与验收实现。基于 [dwguard-dsh-hmos 1.0.9](https://github.com/Dogwind221/dwguard-dsh-hmos/tree/2db0742f5ae3400f35c69bda51c425521aafb8cb) 抽取。保留原 MIT 许可。[npm 0.2.0](https://www.npmjs.com/package/dwguard-hmos-core/v/0.2.0) 依赖 dwguard-hmos-deveco 0.1.0。
 
 ## 开发
 
