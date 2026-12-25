@@ -14,7 +14,7 @@ import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { extname, relative, resolve, isAbsolute } from 'node:path';
 
-import type { Check } from './model.js';
+import type { Check, EvidenceLevel, StructuredEvidence } from './model.js';
 import type { SharedPaths } from './paths.js';
 import { ensureDir, fileExists, sha256File, writeTextAtomic } from './util/fs.js';
 
@@ -45,6 +45,8 @@ export interface EvidenceManifest {
     readonly result: string;
     readonly evidence: string;
     readonly evidenceFiles: readonly string[];
+    readonly structuredEvidence?: StructuredEvidence;
+    readonly evidenceLevel?: EvidenceLevel;
   }>;
 }
 
@@ -195,7 +197,9 @@ export async function writeEvidenceBundle(
       criterionId: check.criterionId,
       result: check.result,
       evidence: check.evidence,
-      evidenceFiles: [...(check.evidenceFiles ?? [])]
+      evidenceFiles: [...(check.evidenceFiles ?? [])],
+      ...(check.structuredEvidence === undefined ? {} : { structuredEvidence: check.structuredEvidence }),
+      ...(check.evidenceLevel === undefined ? {} : { evidenceLevel: check.evidenceLevel })
     }))
   };
   await writeTextAtomic(resolve(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

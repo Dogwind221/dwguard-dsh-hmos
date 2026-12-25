@@ -28,6 +28,7 @@ import {
   validateTaskPack
 } from '../spec.js';
 import { readState, updateState } from '../state.js';
+import { budgetResetPatch } from '../budget.js';
 import { readTextOrNull, writeTextAtomic } from '../util/fs.js';
 import { nowIso, table } from '../util/md.js';
 import {
@@ -450,8 +451,16 @@ export function createSpecTool(options: Options, ctx: HostServices): ToolDefinit
           specVersion,
           roundDispatches: 0,
           roundAudits: 0,
-          budgetAudits: current.confirmedSpecVersion === current.specVersion ? 0 : current.budgetAudits ?? current.roundAudits ?? 0,
-          auditTokens: current.confirmedSpecVersion === current.specVersion ? 0 : current.auditTokens ?? 0,
+          ...(current.confirmedSpecVersion === current.specVersion
+            ? budgetResetPatch()
+            : {
+                budgetAudits: current.budgetAudits ?? current.roundAudits ?? 0,
+                auditTokens: current.auditTokens ?? 0,
+                auditTokensReported: current.auditTokensReported ?? 0,
+                auditTokensEstimated: current.auditTokensEstimated ?? 0,
+                auditTokenRoundsReported: current.auditTokenRoundsReported ?? 0,
+                auditTokenRoundsEstimated: current.auditTokenRoundsEstimated ?? 0
+              }),
           roundDesignSearches: 0,
           phase: 'spec'
         }));

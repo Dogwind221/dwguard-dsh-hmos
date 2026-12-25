@@ -34,7 +34,14 @@ try {
     if (!valid) assert.equal(defect.line,6);
     const audit = await call('audit',{lightScan:i+1,checks:[{
       criterionId:packet.task.criterionId,result:valid?'pass':'fail',
-      evidence:valid?'第 6 行参数类型为 string，第 7 行赋给 message，第 13 行传入 Welcome。':'第 6 行将 value 声明为 any。'
+      evidence:{
+        file:'Index.ets',
+        line:6,
+        quote:valid?'private updateLabel(value: string): void':'private updateLabel(value: any): void',
+        expected:'string',
+        actual:valid?'string':'any',
+        source:'static_analysis'
+      }
     }]});
     assert.equal(audit.ok,valid);
     console.log(scan.summary, audit.summary, audit.detail);

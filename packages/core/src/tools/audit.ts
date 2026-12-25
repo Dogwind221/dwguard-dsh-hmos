@@ -1,5 +1,5 @@
 import { withFileLock } from '../lockfile.js';
-import { charge, atLimit, budgetStop } from '../budget.js';
+import { charge, atLimit, budgetStop, budgetStatePatch } from '../budget.js';
 import { lightAudit } from '../packet.js';
 import { requiredInt } from './args.js';
 import { verifiedLogs, sourceStamp } from '../verification.js';
@@ -29,8 +29,9 @@ import { parseActualInput } from '../actual.js';
 import { collectDeviceEvidence } from '../device.js';
 import { readObservation } from '../observation.js';
 import { EvidenceError, missingEvidence, writeEvidenceBundle } from '../evidence.js';
-import { DIMENSIONS, DIMENSION_LABELS, EVIDENCE_KINDS, SCREEN_FAMILIES } from '../model.js';
-import type { Check, EvidenceRef, TaskPack } from '../model.js';
+import { DIMENSIONS, DIMENSION_LABELS, EVIDENCE_KINDS, EVIDENCE_SOURCES, SCREEN_FAMILIES } from '../model.js';
+import type { Check, EvidenceRef, StructuredEvidence, TaskPack } from '../model.js';
+import { deriveEvidenceLevel, formatStructuredEvidence } from '../lightEvidence.js';
 import { displayPath } from '../paths.js';
 import { readTextOrNull } from '../util/fs.js';
 import { clearAuditProgress } from '../progress.js';
@@ -80,6 +81,29 @@ const SEVERITIES = ['blocker', 'major', 'minor'] as const;
 const REVIEW_DIMENSIONS = [...DIMENSIONS, 'architecture'] as const;
 const FINDING_STATUSES = ['open', 'dismissed', 'fixed'] as const;
 
+function parseStructuredEvidence(item: Record<string, unknown>, label: string): StructuredEvidence {
+  const file = requiredString(item, 'file', label, 300);
+  const line = requiredInt(item, 'line', label, 1_000_000);
+  if (line < 1) throw new Error(`${label}: \`line\` 必须是正整数。`);
+  const quote = requiredString(item, 'quote', label, 500);
+  const expected = requiredString(item, 'expected', label, 500);
+  const actual = requiredString(item, 'actual', label, 500);
+  const source = requiredEnum(item, 'source', EVIDENCE_SOURCES, label);
+  const sha256 = optionalString(item, 'sha256', label, 64);
+  if (sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(sha256)) {
+    throw new Error(`${label}: \`sha256\` 必须是 64 位十六进制摘要。`);
+  }
+  return {
+    file,
+    line,
+    quote,
+    expected,
+    actual,
+    source,
+    ...(sha256 === undefined ? {} : { sha256 })
+  };
+}
+
 function parseEvidenceRefs(item: Record<string, unknown>, label: string): EvidenceRef[] | undefined {
   if (item['evidenceRefs'] === undefined || item['evidenceRefs'] === null) return undefined;
   const rows = arrayOfRecords(item, 'evidenceRefs', label, 16);
@@ -105,10 +129,22 @@ function parseChecks(raw: Record<string, unknown>): CheckInput[] {
     } catch (error) {
       throw new Error(`${label}.actual：${error instanceof Error ? error.message : String(error)}`);
     }
+    let evidence = '';
+    let structuredEvidence: StructuredEvidence | undefined;
+    const rawEvidence = item['evidence'];
+    if (typeof rawEvidence === 'string') {
+      evidence = optionalString(item, 'evidence', label, 2000) ?? '';
+    } else if (rawEvidence !== undefined && rawEvidence !== null) {
+      structuredEvidence = parseStructuredEvidence(asRecord(rawEvidence, label), `${label}.evidence`);
+      evidence = formatStructuredEvidence(structuredEvidence);
+    } else if (rawEvidence === null) {
+      evidence = '';
+    }
     return {
       criterionId: requiredString(item, 'criterionId', label, 40),
       result: requiredEnum(item, 'result', RESULTS, label),
-      evidence: optionalString(item, 'evidence', label, 2000) ?? '',
+      evidence,
+      ...(structuredEvidence === undefined ? {} : { structuredEvidence }),
       note: optionalString(item, 'note', label, 600),
       evidenceFiles: optionalStringArray(item, 'evidenceFiles', label, 8),
       evidenceRefs: parseEvidenceRefs(item, label),
@@ -355,9 +391,31 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
               description: 'pass / fail / unverified（unverified 不能用于 must 判据）。'
             },
             evidence: {
-              type: 'string',
               required: true,
-              description: '你独立取得的证据：命令输出、截图路径、布局树片段、测量数值。'
+              description:
+                '你独立取得的证据。普通审计可写命令输出/截图路径/布局树/测量；轻量审计必须用结构化对象，' +
+                '包含 file、line、quote、expected、actual、source。空泛的 "Looks good" 不能作为 pass 依据。',
+              oneOf: [
+                { type: 'string' },
+                {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    file: { type: 'string', required: true, description: '相对工作区的源文件。' },
+                    line: { type: 'integer', required: true, minimum: 1, description: '1-based 行号。' },
+                    quote: { type: 'string', required: true, description: '该行中可核对的原始引用文本。' },
+                    expected: { type: 'string', required: true, description: '任务要求的值。' },
+                    actual: { type: 'string', required: true, description: '当前源码中的实际值。' },
+                    source: {
+                      type: 'string',
+                      required: true,
+                      enum: [...EVIDENCE_SOURCES],
+                      description: 'static_analysis 可由工具重算；review/manual 只算 Reviewed；runtime/test 需要完整流程。'
+                    },
+                    sha256: { type: 'string', description: '可选：扫描时的源码 sha256，必须与当前扫描一致。' }
+                  }
+                }
+              ]
             },
             actual: {
               description:
@@ -487,7 +545,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
         const checks = applyRequiredEvidenceVerdicts(
           pack,
           applyAssertionVerdicts(pack, normalizeChecks(parseChecks(args)))
-        );
+        ).map((check) => ({ ...check, evidenceLevel: deriveEvidenceLevel(check) }));
         const findings = normalizeFindings(parseFindings(args));
         const note = optionalString(args, 'note', TOOL, 2000) ?? '';
         const now = nowIso();
@@ -683,7 +741,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
             ...current,
             audits: current.audits + 1,
             roundAudits: (current.roundAudits ?? 0) + 1,
-            budgetAudits: budget.rounds, auditTokens: budget.tokens,
+            ...budgetStatePatch(budget),
             phase: 'accepted'
           }));
           return ok(`审计 #${id} 通过：${coverageLine(coverage)}。`, {
@@ -696,13 +754,14 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
         if (atLimit(budget, options)) {
           const handoff = paths.artifactsDir + '/handoff-' + id + '.md';
           const text = ['# 返工单已停止，等待人工复核', '', '任务包 v' + pack.specVersion,
-            '累计 ' + budget.rounds + ' 轮，' + budget.tokens + ' tokens（含估算时以审计 JSON 中的 budget.source 为准）', ...gate.errors].join('\n');
+            '累计 ' + budget.rounds + ' 轮，' + budget.tokens + ' tokens（宿主上报 ' + budget.reported +
+              ' / UTF-8 估算 ' + budget.estimated + ' / 来源未知 ' + budget.unknown + '）', ...gate.errors].join('\n');
           await writeTextAtomic(handoff, text);
           await clearDesignReworkQueue(paths);
           await clearAuditProgress(paths, pack.specVersion);
           await updateState(paths, now, current => ({
             ...current, audits: current.audits + 1, roundAudits:(current.roundAudits ?? 0) + 1,
-            budgetAudits:budget.rounds, auditTokens:budget.tokens, phase:'handoff'
+            ...budgetStatePatch(budget), phase:'handoff'
           }));
           return fail('审计未通过，预算已达上限，停止自动返工。', {
             files:[...files,displayPath(paths,handoff)], detail:text, next:'交给人工复核，禁止自动派发。'
@@ -743,7 +802,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
           ...current,
           audits: current.audits + 1,
           roundAudits: (current.roundAudits ?? 0) + 1,
-          budgetAudits: budget.rounds, auditTokens: budget.tokens,
+          ...budgetStatePatch(budget),
           phase: 'rework'
         }));
         return fail(`审计 #${id} 未通过：${gate.errors.length} 条闸门问题。`, {

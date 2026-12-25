@@ -6,6 +6,11 @@ All notable changes to this plugin are recorded here. The format follows
 
 > English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
 
+## 1.2.1 — 2026-12-25
+
+- 轻量审计要求结构化证据并由工具核对源码位置和期望/实际值；拒绝空泛证据，区分 Verified / Reviewed / Unverified / Failed。源码指纹覆盖资源文件，预算区分实际/估算/未知，校准报告增加交付级漏报占比。
+- Light audit requires structured evidence and rechecks source location and expected/actual values; vague evidence is rejected and results use Verified / Reviewed / Unverified / Failed. Source stamps cover resources; budget provenance is explicit; calibration reports delivery-level miss ratio.
+
 ## 1.2.0 — 2026-12-24
 
 - 新增单文件轻量审计与独立审计包。完整审计核实构建、lint 和 API 兼容性证据，超出返工预算时交由人工复核。

@@ -271,6 +271,7 @@ export function renderStatusMarkdown(snapshot: Snapshot): string {
       : snapshot.staleAudit !== null
         ? `（当前任务包未审计；上一轮 #${snapshot.staleAudit} 不适用）`
         : '（未做）';
+  const budgetUsage = usage(state);
   const lines: string[] = [
     `# DwGuard 状态 · ${PHASE_LABELS[snapshot.phase]}`,
     '',
@@ -296,7 +297,10 @@ export function renderStatusMarkdown(snapshot: Snapshot): string {
     `- 未读交付：${unread.length} 条（共 ${snapshot.outboxEntries.length} 条）`,
     `- 未回执派发：${snapshot.unacked.length} 条${snapshot.unacked.length === 0 ? '' : `（${snapshot.unacked.map((entry) => `#${entry.id ?? '?'}`).join('、')}）`}`,
     `- 设计请求：${snapshot.designRequests.length} 条待应答${snapshot.designRequests.length === 0 ? '' : `（${snapshot.designRequests.map((entry) => `#${entry.id ?? '?'}`).join('、')}）`}`,
-    `- 本轮预算：审计 ${usage(state).rounds}/${snapshot.options.maxAuditRounds} 轮 · ${state.auditTokens ?? 0}/${snapshot.options.maxAuditTokens} tokens · 设计检索 ${state.roundDesignSearches ?? 0}/${snapshot.options.maxDesignSearches} 次`,
+    `- 本轮预算：审计 ${budgetUsage.rounds}/${snapshot.options.maxAuditRounds} 轮 · ${budgetUsage.tokens}/${snapshot.options.maxAuditTokens} tokens` +
+      `（宿主上报 ${budgetUsage.reported} · UTF-8 估算 ${budgetUsage.estimated} · 来源未知 ${budgetUsage.unknown}；` +
+      `轮次 上报 ${budgetUsage.reportedRounds} / 估算 ${budgetUsage.estimatedRounds} / 未知 ${budgetUsage.unknownRounds}）` +
+      ` · 设计检索 ${state.roundDesignSearches ?? 0}/${snapshot.options.maxDesignSearches} 次`,
     `- 影子审查：${(state.shadowRuns ?? 0)} 次${state.lastShadowAt === undefined ? '' : `（最近 ${state.lastShadowAt}）`}`,
     `- 用户确认：${(state.confirmations ?? 0) > 0 ? `${state.confirmations} 次${state.confirmedAt === undefined ? '' : `（最近 ${state.confirmedAt}）`}` : '（未确认）'}`
   ];

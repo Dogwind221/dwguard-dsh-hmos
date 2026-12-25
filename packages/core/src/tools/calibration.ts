@@ -14,7 +14,13 @@ import type { ToolDefinition, ToolRunContext } from '../contract.js';
 
 import type { Options } from '../config.js';
 import type { HostServices } from '../contract.js';
-import { appendCalibration, describeRow, readCalibration, summariseCalibration } from '../calibration.js';
+import {
+  appendCalibration,
+  describeRow,
+  readCalibration,
+  summariseCalibration,
+  summariseDeliveryMisses
+} from '../calibration.js';
 import { DIMENSIONS, DIMENSION_LABELS } from '../model.js';
 import { displayPath } from '../paths.js';
 import { fail, ok, presentCall, renderResult, RESULT_SCHEMA, type ToolResult } from '../result.js';
@@ -55,6 +61,8 @@ export function createCalibrationTool(options: Options, ctx: HostServices): Tool
       if (action === 'report') {
         const records = await readCalibration(paths);
         const rows = summariseCalibration(records);
+        const delivery = summariseDeliveryMisses(records);
+        const deliveryRate = delivery.missRate === null ? '—' : `${Math.round(delivery.missRate * 100)}%`;
         const audits = records.filter((record) => record.kind === 'audit').length;
         const confirms = records.filter((record) => record.kind === 'confirm').length;
         const misses = records.filter((record) => record.kind === 'miss').length;
@@ -74,12 +82,15 @@ export function createCalibrationTool(options: Options, ctx: HostServices): Tool
           '',
           rows.map(describeRow).join('\n'),
           '',
+          `交付漏报：${delivery.deliveriesWithMiss}/${delivery.acceptedDeliveries}（${deliveryRate}）—— 每份已确认交付只计一次`,
+          `观察期：${delivery.from ?? '—'} 至 ${delivery.to ?? '—'}`,
+          '',
           audits === 0 ? '还没有审计记录：先跑一轮 `dwguard_audit`。' : '',
           audits > 0 && audits < 5 ? '样本不足 5 次，漏检率只作参考。' : ''
         ]
           .filter((line) => line.length > 0)
           .join('\n');
-        return ok(`闸门账本：审计 ${audits} 次 · 确认 ${confirms} 次 · 漏检 ${misses} 次`, {
+        return ok(`闸门账本：审计 ${audits} 次 · 确认 ${confirms} 次 · 漏检 ${misses} 次 · 交付漏报 ${delivery.deliveriesWithMiss}/${delivery.acceptedDeliveries}（${deliveryRate}）`, {
           detail,
           files: [displayPath(paths, paths.calibration)],
           next:

@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { pack, review, fixture, checks, temp, clientFor } from './support.mjs';
 
 const scan = {path:'Index.ets',requirement:'点击按钮后更新文字为 Welcome，参数使用 string。'};
-const light = {lightScan:1,checks:[{criterionId:'L-01',result:'pass',evidence:'对照 diff，点击回调传入字符串 Welcome。'}]};
+const lightEvidence = {file:'Index.ets',line:1,quote:'value: string',expected:'string',actual:'string',source:'static_analysis'};
+const light = {lightScan:1,checks:[{criterionId:'L-01',result:'pass',evidence:lightEvidence}]};
 const fixed = "function updateLabel(value: string): string { return value; }\n";
 async function open(t,root,...flags) {
   const m=await clientFor(root,undefined,undefined,flags);

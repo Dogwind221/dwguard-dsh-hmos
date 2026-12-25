@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, readFile, realpath } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, rm, readFile, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDevecoTool, resolveOptions, resolvePaths } from '../lib/index.js';
@@ -76,6 +76,19 @@ test('late success cannot overwrite a newer build failure',async t=>{
   const current=await logs();
   assert.equal(current.logs.find(log=>log.action==='build').exitCode,1);
   assert.ok(current.errors.includes('build 命令失败'));
+});
+
+test('resource file changes invalidate current build/lint/compat evidence', async t => {
+  const {root,logs,run}=await project(t);
+  await run('build','BUILD SUCCESSFUL');
+  await run('lint','Errors: 0 | Files checked: 1');
+  await run('compat','{"changes":[]}');
+  assert.deepEqual((await logs()).errors,[]);
+  const resources=join(root,'entry','src','main','resources','base','element');
+  await mkdir(resources,{recursive:true});
+  await writeFile(join(resources,'string.json'), JSON.stringify({string:[{name:'save',value:'Save'}]}));
+  const changed=(await logs()).errors;
+  assert.equal(changed.filter(e=>e.includes('已过期')).length,3,changed.join('\n'));
 });
 
 test('target SDK supplies the compatibility source when compile SDK is missing', async t => {

@@ -21,6 +21,7 @@ import type {
   Dimension,
   EvidenceKind,
   EvidenceRef,
+  StructuredEvidence,
   Finding,
   MeasurementActual,
   ReviewDimension,
@@ -68,6 +69,8 @@ export interface CheckInput {
   readonly criterionId: string;
   readonly result: CheckResult;
   readonly evidence: string;
+  /** Structured light-audit evidence, kept alongside the human-readable string. */
+  readonly structuredEvidence?: StructuredEvidence;
   readonly note?: string;
   readonly evidenceFiles?: readonly string[];
   /** Optional typed view over `evidenceFiles` (0.9.6). */
@@ -196,7 +199,18 @@ export interface DesignAuditSummary {
 
 /** A persisted delivery audit. */
 export interface AuditReport {
-  readonly budget?: { rounds: number; tokens: number; source: 'reported' | 'estimated' };
+  readonly budget?: {
+    rounds: number;
+    tokens: number;
+    source: 'reported' | 'estimated';
+    /** Provenance split; optional for reports written before 1.2.1. */
+    reported?: number;
+    estimated?: number;
+    unknown?: number;
+    reportedRounds?: number;
+    estimatedRounds?: number;
+    unknownRounds?: number;
+  };
   readonly sourceStamp?: string;
   readonly deterministic?: readonly string[];
   readonly id: number;
@@ -275,6 +289,7 @@ export function normalizeChecks(input: readonly CheckInput[]): Check[] {
       criterionId: inline(item.criterionId),
       result: item.result,
       evidence: inline(item.evidence),
+      ...(item.structuredEvidence === undefined ? {} : { structuredEvidence: item.structuredEvidence }),
       ...(item.note === undefined ? {} : { note: inline(item.note) }),
       ...(actual === undefined || actual.length === 0 ? {} : { actual }),
       ...(measurement === undefined ? {} : { measurement }),
@@ -1089,7 +1104,8 @@ export function renderAuditMarkdown(
           : '✗ 不通过',
       check.evidence,
       files.length === 0 ? '—' : files.map((file) => `\`${file}\``).join('<br>'),
-      check.note ?? '—'
+      check.note ?? '—',
+      check.evidenceLevel ?? '—'
     ];
   });
   return [
@@ -1145,7 +1161,7 @@ export function renderAuditMarkdown(
     report.checks.length === 0
       ? '（无）'
       : table(
-          ['判据', '维度', '设备', '屏幕族', '审美档案', '参考对照', '反模式对照', '原则对照', '结论', '断言', '实测值', '断言判定', '证据', '证据文件', '备注'],
+          ['判据', '维度', '设备', '屏幕族', '审美档案', '参考对照', '反模式对照', '原则对照', '结论', '断言', '实测值', '断言判定', '证据', '证据文件', '备注', '证据等级'],
           checkRows
         ),
     '',
@@ -1303,7 +1319,8 @@ export function renderAcceptanceMarkdown(
         design
       ),
       principleCell(check.principleRefs ?? criterion?.principleRefs, design),
-      check.evidence
+      check.evidence,
+      check.evidenceLevel ?? '—'
     ];
   });
   return [
@@ -1331,7 +1348,7 @@ export function renderAcceptanceMarkdown(
     '',
     '## 2. 证据索引',
     '',
-    table(['判据', '维度', '判据原文', '断言', '实测值', '设备', '审美档案', '参考对照', '反模式对照', '原则对照', '独立证据'], rows),
+    table(['判据', '维度', '判据原文', '断言', '实测值', '设备', '审美档案', '参考对照', '反模式对照', '原则对照', '独立证据', '证据等级'], rows),
     '',
     '### 2.1 屏幕族矩阵',
     '',

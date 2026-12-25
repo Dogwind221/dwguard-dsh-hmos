@@ -11,7 +11,9 @@ import { readState } from './state.js';
 const skip = new Set(['.git', '.idea', '.hvigor', '.shared', '.preview', 'build', 'oh_modules', 'node_modules', 'dist']);
 const inputs = /(?:\.(?:ets|ts)|^(?:build-profile|oh-package(?:-lock)?|module|app|code-linter)\.json5)$/i;
 
-// Hash only code and build inputs. Never copy signing configuration into review packets.
+// Hash code, build inputs and every resource file. Resource files (string.json,
+// colors, floats, media, module profiles, page registration) change the UI and
+// must invalidate old build/lint/audit evidence. Never copy signing config.
 export async function sourceStamp(paths: SharedPaths) {
   const hash = createHash('sha256');
   const walk = async (dir: string): Promise<void> => {
@@ -20,9 +22,11 @@ export async function sourceStamp(paths: SharedPaths) {
       const path = join(dir, entry.name);
       if (skip.has(entry.name) || path === paths.shared) continue;
       if (entry.isDirectory()) await walk(path);
-      else if (entry.isFile() && inputs.test(entry.name)) {
+      else if (entry.isFile()) {
+        const relativePath = relative(paths.workspace, path).replaceAll('\\', '/');
+        if (!inputs.test(entry.name) && !/(?:^|\/)resources\//i.test(relativePath)) continue;
         const bytes = await readFile(path);
-        hash.update(JSON.stringify([relative(paths.workspace, path).replaceAll('\\', '/'), bytes.length])).update(bytes);
+        hash.update(JSON.stringify([relativePath, bytes.length])).update(bytes);
       }
     }
   };

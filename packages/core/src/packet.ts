@@ -11,6 +11,7 @@ import { writeTextAtomic, readTextOrNull } from './util/fs.js';
 import { fail, ok } from './result.js';
 import type { Check, Finding, TaskPack } from './model.js';
 import { verifiedLogs, sourceStamp } from './verification.js';
+import { inspectLightEvidence } from './lightEvidence.js';
 
 const run = promisify(execFile);
 const limit = 512 * 1024;
@@ -109,12 +110,26 @@ export async function lightAudit(paths: SharedPaths, id: number, checks: readonl
   // Derive blockers again rather than trusting a client-provided pass or a mutable hit list.
   const scan = await scanWorkspace(resolveScanRoot(paths.workspace, task.file));
   if (scan.files !== 1 || !bytes.equals(await source(paths,task.file))) return fail('扫描失效，请重新检查。');
+  const inspection = inspectLightEvidence(check, bytes.toString('utf8'), task.file, task.sha256);
   const errors = scan.hits.filter(h=>h.severity==='must').map(h=>h.ruleId + ' ' + h.file + ':' + h.line);
   if (check.result !== 'pass') errors.push(check.result + ' ' + check.evidence);
+  if (check.result === 'pass' && inspection.level !== 'verified' && inspection.level !== 'reviewed') {
+    errors.push(...inspection.reasons);
+  }
   for (const f of findings) if (f.severity !== 'minor' && f.status === 'open') errors.push(f.title);
   const pass = errors.length === 0;
-  await writeTextAtomic(result, json({task, check, findings, errors, pass}));
-  return (pass ? ok : fail)(pass ? '轻量审计通过，仅覆盖指定文件。' : '轻量审计未通过，交由人工处理。', {
+  const verifiedCheck = { ...check, evidenceLevel: inspection.level };
+  await writeTextAtomic(result, json({
+    task,
+    check: verifiedCheck,
+    findings,
+    errors,
+    pass,
+    evidenceLevel: inspection.level,
+    verification: { level: inspection.level, reasons: inspection.reasons, facts: inspection.facts, sourceSha256: task.sha256 }
+  }));
+  const label = inspection.level === 'verified' ? 'Verified' : inspection.level === 'reviewed' ? 'Reviewed' : inspection.level === 'failed' ? 'Failed' : 'Unverified';
+  return (pass ? ok : fail)(pass ? `轻量审计通过 [${label}]，仅覆盖指定文件。` : `轻量审计未通过 [${label}]，交由人工处理。`, {
     files:[displayPath(paths,result)], detail:errors.join('\n') || check.evidence,
     next:pass ? '向用户展示结果。' : '修复后另行扫描，或升级到完整流程。'
   });

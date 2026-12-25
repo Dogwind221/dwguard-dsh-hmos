@@ -39,6 +39,19 @@ export interface CalibrationRow {
   readonly missRate: number | null;
 }
 
+/** Delivery-level miss metric (1.2.1): one accepted delivery counts once. */
+export interface DeliveryMissSummary {
+  /** Unique task-pack versions with an accepted/confirmed audit. */
+  readonly acceptedDeliveries: number;
+  /** Accepted deliveries with at least one confirmed miss, in any dimension. */
+  readonly deliveriesWithMiss: number;
+  /** `deliveriesWithMiss / acceptedDeliveries`, or null without a sample. */
+  readonly missRate: number | null;
+  /** Earliest and latest ledger timestamps in the observed period. */
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
 /** Build per-dimension verdicts from a pack + its checks. */
 export function dimensionVerdicts(
   pack: TaskPack,
@@ -122,6 +135,39 @@ export function summariseCalibration(records: readonly CalibrationRecord[]): Cal
     misses: misses[dimension] ?? 0,
     missRate: (audits[dimension] ?? 0) === 0 ? null : (misses[dimension] ?? 0) / (audits[dimension] ?? 1)
   }));
+}
+
+/**
+ * Count accepted deliveries, not individual audits/misses. A delivery is one
+ * confirmed task-pack version; repeated `miss` reports for that version or
+ * repeated confirmations do not inflate the numerator/denominator.
+ */
+export function summariseDeliveryMisses(records: readonly CalibrationRecord[]): DeliveryMissSummary {
+  const accepted = new Set<number>();
+  const missed = new Set<number>();
+  const times: string[] = [];
+  for (const record of records) {
+    if (typeof record.at === 'string' && !Number.isNaN(Date.parse(record.at))) times.push(record.at);
+    if (
+      record.kind === 'confirm' &&
+      (record.decision === 'accept' || record.decision === 'new_round') &&
+      Number.isFinite(record.specVersion)
+    ) {
+      accepted.add(record.specVersion);
+    }
+    if (record.kind === 'miss' && Number.isFinite(record.specVersion)) {
+      missed.add(record.specVersion);
+    }
+  }
+  const deliveriesWithMiss = [...missed].filter((version) => accepted.has(version)).length;
+  times.sort((a, b) => Date.parse(a) - Date.parse(b));
+  return {
+    acceptedDeliveries: accepted.size,
+    deliveriesWithMiss,
+    missRate: accepted.size === 0 ? null : deliveriesWithMiss / accepted.size,
+    from: times[0] ?? null,
+    to: times.at(-1) ?? null
+  };
 }
 
 /** One-line human summary of a row. */

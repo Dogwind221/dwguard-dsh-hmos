@@ -115,6 +115,43 @@ export interface EvidenceRef {
   readonly description?: string;
 }
 
+/**
+ * The four levels shown to a user for one acceptance result (1.2.1).
+ * `verified` means DwGuard recomputed a machine-checkable fact; `reviewed`
+ * means an independent reviewer supplied a checkable location but the
+ * semantic judgement is still theirs. Neither is a production guarantee.
+ */
+export const EVIDENCE_LEVELS = ['verified', 'reviewed', 'unverified', 'failed'] as const;
+
+/** One displayed evidence level. */
+export type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];
+
+/** Where a structured light-audit fact came from. */
+export const EVIDENCE_SOURCES = ['static_analysis', 'review', 'manual', 'runtime', 'test'] as const;
+
+/** One supported source label for structured evidence. */
+export type EvidenceSource = (typeof EVIDENCE_SOURCES)[number];
+
+/**
+ * A light-audit evidence fact with a source location (1.2.1).
+ *
+ * `file` is checked against the scanned file, `line` and `quote` are checked
+ * against the current source bytes, and `expected`/`actual` are compared by
+ * DwGuard. `static_analysis` can be verified; `review` and `manual` remain
+ * reviewer judgements. The object never replaces the evidence bundle for a
+ * runtime or screenshot claim.
+ */
+export interface StructuredEvidence {
+  readonly file: string;
+  readonly line: number;
+  readonly quote: string;
+  readonly expected: string;
+  readonly actual: string;
+  readonly source: EvidenceSource;
+  /** Optional digest of the scanned source bytes; if present it must match. */
+  readonly sha256?: string;
+}
+
 /** One falsifiable acceptance criterion. */
 export interface Criterion {
   /** Stable id, unique inside the pack (e.g. `F-01`). */
@@ -210,6 +247,10 @@ export interface Check {
   readonly criterionId: string;
   readonly result: CheckResult;
   readonly evidence: string;
+  /** Structured evidence supplied by a light-audit caller (1.2.1). */
+  readonly structuredEvidence?: StructuredEvidence;
+  /** Derived four-state label for the check, when a verifier computed it. */
+  readonly evidenceLevel?: EvidenceLevel;
   readonly note?: string;
   /** Files backing this check, relative to `.shared/`; copied into the audit bundle. */
   readonly evidenceFiles?: readonly string[];
@@ -260,6 +301,11 @@ export interface SharedState {
   /** Persist across spec revisions until the user confirms the delivery. */
   readonly budgetAudits?: number;
   readonly auditTokens?: number;
+  /** Token provenance split (1.2.1); absent fields mark legacy unknown values. */
+  readonly auditTokensReported?: number;
+  readonly auditTokensEstimated?: number;
+  readonly auditTokenRoundsReported?: number;
+  readonly auditTokenRoundsEstimated?: number;
   /** Design-library searches performed in this round (0.6.3 budget). */
   readonly roundDesignSearches?: number;
   /** Total design-library searches (cumulative). */

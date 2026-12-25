@@ -1,5 +1,13 @@
 # DwGuard HMOS 变更记录
 
+## 1.2.1 — 2026-12-25
+
+- 轻量审计要求结构化证据（file、line、quote、expected、actual、source），并由工具重读当前源码核对；`Looks good.` 等空泛文字或期望/实际不一致不能通过。结果区分 `Verified`、`Reviewed`、`Unverified`、`Failed` 四种状态。
+- 源码指纹覆盖 `resources/` 下的文案、颜色、尺寸、图片和页面注册；资源变化会使旧 build/lint/compat 证据过期。
+- 审计预算区分宿主上报的实际 token、UTF-8 字节估算和来源不明的旧账本，状态与报告显示三类数值。
+- 校准报告新增交付级漏报占比：有确认漏报的已接受交付数 ÷ 已接受交付总数，并显示样本量和观察期；同一任务包版本只计一次。
+- 配套版本：Core / MCP 0.2.1，GPT 0.3.1，DSH 1.2.1。
+
 ## 1.2.0 — 2026-12-24
 
 - 为单文件小改动提供两步轻量审计，为外部审计者提供独立的 MCP 会话。新增[真实 ArkTS 缺陷示例](examples/arkts-label/README.md)。

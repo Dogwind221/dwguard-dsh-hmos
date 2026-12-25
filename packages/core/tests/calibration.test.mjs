@@ -9,6 +9,7 @@ process.env.DSH_HOME = await mkdtemp(join(tmpdir(), 'dwguard-cal-home-'));
 
 import { readBoard } from '../lib/board.js';
 import { resolveOptions } from '../lib/config.js';
+import { summariseDeliveryMisses } from '../lib/calibration.js';
 import { createAuditTool } from './tool-shim.mjs';
 import { createCalibrationTool } from './tool-shim.mjs';
 import { createConfirmTool } from './tool-shim.mjs';
@@ -94,6 +95,8 @@ test('audit and confirmation append to the ledger; a miss is counted', async () 
   const afterReport = await calibrationTool.execute({ action: 'report' }, exec(cwd));
   assert.match(afterReport.summary, /漏检 1 次/);
   assert.match(afterReport.detail, /性能：审计 1 次 · 未过 0 次 · 漏检 1 次（漏检率 100%）/);
+  assert.match(afterReport.detail, /交付漏报：1\/1（100%）/);
+  assert.match(afterReport.detail, /观察期：/);
 });
 
 test('a failed audit also lands in the ledger; miss needs a passing audit', async () => {
@@ -149,4 +152,21 @@ test('board history lists dispatch / audit / confirmation events', async () => {
   // Newest first.
   const times = board.history.map((event) => Date.parse(event.at));
   assert.deepEqual(times, [...times].sort((left, right) => right - left));
+});
+
+test('delivery miss rate counts each accepted task-pack version once', () => {
+  const records = [
+    { kind: 'confirm', at: '2026-11-01T00:00:00.000Z', specVersion: 1, decision: 'accept' },
+    { kind: 'confirm', at: '2026-11-02T00:00:00.000Z', specVersion: 1, decision: 'accept' },
+    { kind: 'confirm', at: '2026-11-03T00:00:00.000Z', specVersion: 2, decision: 'new_round' },
+    { kind: 'miss', at: '2026-11-04T00:00:00.000Z', specVersion: 1, dimension: 'performance' },
+    { kind: 'miss', at: '2026-11-05T00:00:00.000Z', specVersion: 1, dimension: 'function' },
+    { kind: 'miss', at: '2026-11-06T00:00:00.000Z', specVersion: 99, dimension: 'function' }
+  ];
+  const summary = summariseDeliveryMisses(records);
+  assert.equal(summary.acceptedDeliveries, 2);
+  assert.equal(summary.deliveriesWithMiss, 1);
+  assert.equal(summary.missRate, 0.5);
+  assert.equal(summary.from, '2026-11-01T00:00:00.000Z');
+  assert.equal(summary.to, '2026-11-06T00:00:00.000Z');
 });
