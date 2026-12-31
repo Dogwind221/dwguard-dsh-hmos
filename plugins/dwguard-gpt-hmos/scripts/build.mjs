@@ -34,7 +34,7 @@ const server = await build({ ...common, entryPoints: ['src/server.mjs'], platfor
   banner: { js: "import {createRequire as __createRequire} from 'node:module';const require=__createRequire(import.meta.url);" }
 });
 const app = await build({ ...common, entryPoints: ['ui/app.mjs'], platform: 'browser', format: 'iife',
-  define:{'import.meta.dwguardDirectory':String(directory)},
+  define:{'import.meta.dwguardDirectory':String(directory), 'import.meta.dwguardVersion':JSON.stringify(pkg.version)},
   target: 'es2022', write: false });
 const css = await readFile('ui/style.css','utf8');
 const body = await readFile('ui/index.html','utf8');

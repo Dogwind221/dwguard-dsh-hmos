@@ -1,5 +1,5 @@
 import { App } from '@modelcontextprotocol/ext-apps';
-const app = new App({ name: 'DwGuard HMOS', version: '0.2.0' }, {}, { autoResize: false });
+const app = new App({ name: 'DwGuard HMOS', version: import.meta.dwguardVersion }, {}, { autoResize: false });
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -113,6 +113,42 @@ function matrix() {
   box.append(el('small','',state.audit ? '每格代表一项判据。点击维度查看取证详情。' : '当前为分维度进度，最终判定以审计报告为准。'));
   return box;
 }
+function comparisonPanel(snapshot) {
+  const {kind,id,comparison:c,impact:p}=snapshot;
+  const label={light:'单文件审计',audit:'交付审计',scan:'源码扫描',impact:'变更分析'}[kind];
+  const count=c.counts;
+  const head=group('row',el('h2','','问题变化'),el('span','sub',label+'　'+(c.beforeId?'#'+c.beforeId+' → ':'')+'#'+id));
+  const card=group('box delta',head);
+  card.append(el('p','sub',snapshot.title+' · '+snapshot.time.slice(0,16).replace('T',' ')+' UTC'));
+  const stats=group('delta-stats');
+  for(const [name,n] of [['当前问题',count.open],['未再检出',count.resolved],['待核实',count.pending],['输入文件',p.changed]]) {
+    stats.append(group('',el('b','',n),el('small','',name)));
+  }
+  card.append(stats);
+  for(const issue of c.open) {
+    const tone=issue.state==='persistent'?'仍存在':issue.state==='new'?'新增':'未通过';
+    card.append(group('delta-issue',el('b','',tone+' · '+issue.title),
+      el('div','sub',issue.location),el('div','',issue.detail),el('small','',issue.suggestion)));
+  }
+  for(const issue of c.resolved)
+    card.append(group('delta-issue clear',el('b','','未再检出 · '+issue.title),el('div','',issue.location||issue.detail)));
+  for(const row of c.evidence) {
+    card.append(el('b','',row.id),group('delta-pair',
+      group('',el('small','','上次 #'+c.beforeId),el('div','',row.before)),
+      group('',el('small','','本次 #'+id),el('div','',row.detail))));
+  }
+  if (p.actions.length||p.notes.length) {
+    const details=el('details');
+    details.append(el('summary','','建议重验 · '+p.actions.length+' 项（未执行）'));
+    if(p.pages.length)details.append(el('p','sub','影响页面　'+p.pages.join('、')));
+    for(const action of p.actions)details.append(group('delta-action',
+      el('b','',action.title),el('div','sub',action.reason+'　/　'+action.method)));
+    for(const note of p.notes)details.append(el('p','sub',note));
+    card.append(details);
+  }
+  card.append(el('small','','本地检查快照 · 仅显示部分详情，完整对照见本次 HTML 报告。'));
+  return card;
+}
 function overview() {
   if (state.phase === 'unbound') {
     if (import.meta.dwguardDirectory) return group('box stack',el('h1','','连接鸿蒙工程'),
@@ -141,8 +177,9 @@ function overview() {
       el('span','badge '+(['confirmed','accepted'].includes(state.phase)?'pass':['rework','handoff'].includes(state.phase)?'fail':''),intro?'待写任务包':state.phaseLabel)),
     el('p','',advice[state.phase]),
     pipeline());
+  const delta=state.insights ? [comparisonPanel(state.insights)] : [];
   if (intro) hero.append(ask('intake'));
-  if (intro) return group('stack',hero,group('box',el('h2','','验收规则库'),el('p','',state.rules.length+' 条规则，可按维度、编号或关键词查找。'),button('浏览规则  ›',()=>go(2))));
+  if (intro) return group('stack',...delta,hero,group('box',el('h2','','验收规则库'),el('p','',state.rules.length+' 条规则，可按维度、编号或关键词查找。'),button('浏览规则  ›',()=>go(2))));
   const left = matrix();
   const issues = state.issues ?? [];
   if (issues.length) {
@@ -152,7 +189,7 @@ function overview() {
   left.append(ask(state.phase));
   const more = el('details');
   more.append(el('summary','','交接详情'),el('p','',state.next));
-  return group('stack',hero,group('grid',left,history(4)),more);
+  return group('stack',hero,...delta,group('grid',left,history(4)),more);
 }
 function table(rules) {
   const data = rules ? state.rules : state.items ?? [];

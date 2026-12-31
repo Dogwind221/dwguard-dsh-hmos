@@ -6,6 +6,7 @@ import { readDesignManifest } from 'dwguard-hmos-core/design.js';
 import { readProfileDocument } from 'dwguard-hmos-core/aesthetic.js';
 import { readHarnessQueue } from 'dwguard-hmos-core/harness.js';
 import { readCalibration } from 'dwguard-hmos-core/calibration.js';
+import { readInsights } from 'dwguard-hmos-core/insights.js';
 import { listDir } from 'dwguard-hmos-core/util/fs.js';
 
 export const catalog = {
@@ -34,7 +35,7 @@ export async function dashboard(root, options) {
     observations: observations.filter(f=>/^obs-.*\.json$/.test(f)).length
   };
   const round = { name: basename(root), revision: state.revision ?? 0, iteration: state.iteration, ...catalog, metrics };
-  if (!spec || phase === 'intake') return { ...round, phase, next: snapshot.nextAction };
+  if (!spec || phase === 'intake') return { ...round, phase, next: snapshot.nextAction, insights: await readInsights(paths) };
   const { workspace, ...board } = await readBoard(root, options, now, snapshot);
   return {
     ...round, ...board,

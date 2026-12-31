@@ -220,6 +220,15 @@ window.__ModuleLoader__.load({
 .dwg-phase[data-tone=neutral]{color:#8b949e}
 .dwg-next{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#111822;border:1px solid rgba(125,211,252,.18);font-size:11.5px;line-height:18px;color:#b9c7d6}
 .dwg-next b{color:#7dd3fc;font-weight:600}
+.dwg-delta{background:var(--dwg-surface);border:1px solid var(--dwg-line-strong);padding:12px;margin:0 0 12px;border-radius:10px;overflow-wrap:anywhere;color:var(--dwg-text);font-size:12px;line-height:1.6}
+.dwg-delta small{display:block;color:var(--dwg-muted);font-size:11px}
+.dwg-delta summary{color:var(--dwg-accent);cursor:pointer;font-weight:600;margin:8px 0}
+.dwg-delta p{margin:6px 0}
+.dwg-delta-row{margin:8px 0;border-left:2px solid var(--dwg-warn);padding:6px 9px;background:var(--dwg-raised)}
+.dwg-delta-row.clear{border-color:var(--dwg-ok)}
+.dwg-delta code{display:block;white-space:pre-wrap;font:11px/1.6 Consolas,monospace;margin:3px 0 5px}
+.dwg-delta .dwg-diff{border-top:1px solid var(--dwg-line);padding-top:7px;margin:6px 0}
+.dwg-delta .dwg-diff code:last-child{color:var(--dwg-accent)}
 .dwg-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;color:#8b949e;margin-bottom:6px}
 .dwg-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .dwg-loopnote{font-size:10px;line-height:15px;color:#6e7781;margin-bottom:10px}
@@ -1051,6 +1060,33 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function Changes({ snap, lang }) {
+      const { kind, id, comparison: c, impact: p } = snap
+      const en = lang === 'en'
+      const title = (en ? { light:'Single file', audit:'Delivery', scan:'Scan', impact:'Impact' }
+        : { light:'单文件审计', audit:'交付审计', scan:'源码扫描', impact:'变更分析' })[kind]
+      const counts = c.counts
+      const before = c.beforeId ? '#'+c.beforeId+' → ' : ''
+      return h('section', { className:'dwg-delta' },
+        h('small', null, title+'　'+before+'#'+id+'　·　'+snap.time.slice(0,16).replace('T',' ')+' UTC'),
+        h('b', null, snap.title),
+        h('p', null, en ? counts.open+' open · '+counts.resolved+' not seen · '+counts.pending+' pending'
+          : '当前问题 '+counts.open+'　未再检出 '+counts.resolved+'　待核实 '+counts.pending),
+        c.open.map((item,i)=>h('div',{key:'open'+i,className:'dwg-delta-row'},
+          h('b',null,(item.state==='new'?(en?'New · ':'新增 · '):item.state==='persistent'?(en?'Still open · ':'仍存在 · '):'')+item.title),
+          h('small',null,item.location),h('code',null,item.detail),h('small',null,item.suggestion))),
+        c.resolved.map((item,i)=>h('div',{key:'gone'+i,className:'dwg-delta-row clear'},
+          (en?'Not seen · ':'未再检出 · ')+item.title,h('small',null,item.location||item.detail))),
+        c.evidence.map((item,i)=>h('div',{key:'ev'+i,className:'dwg-diff'},h('b',null,item.id),
+          h('code',null,'#'+c.beforeId+'　'+item.before),h('code',null,'#'+id+'　'+item.detail))),
+        p.actions.length || p.notes.length ? h('details',null,
+          h('summary',null,en?'Suggested rechecks · '+p.actions.length:'建议重验 · '+p.actions.length+' 项（未执行）'),
+          p.pages.length?h('p',null,(en?'Pages　':'影响页面　')+p.pages.join(', ')):null,
+          p.actions.map(a=>h('div',{key:a.id,className:'dwg-diff'},a.title,h('small',null,a.reason+'　/　'+a.method))),
+          p.notes.map((line,i)=>h('small',{key:i},line))) : null,
+        h('small',null,en?'Snapshot · see the HTML report for all findings.':'本地检查快照 · 完整对照见本次 HTML 报告。'))
+    }
+
     function HistoryList({ t, events, lang }) {
       if (!Array.isArray(events) || events.length === 0) return null
       const labelOf = (event) => (lang === 'en' ? event.labelEn || event.label : event.label)
@@ -1191,6 +1227,9 @@ window.__ModuleLoader__.load({
 
       const body = []
       if (state.error) body.push(h('div', { className: 'dwg-banner', key: 'error' }, `${t.error}：${state.error}`))
+
+      const snap = board?.insights || data?.insights
+      if (snap) body.push(h(Changes, { key: 'changes', snap, lang }))
 
       if (state.loading && !board) {
         body.push(h('p', { className: 'dwg-meta-line', key: 'loading' }, t.loading))

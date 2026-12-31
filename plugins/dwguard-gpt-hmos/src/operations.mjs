@@ -31,7 +31,7 @@ const specs = {
     search:['r','Search the local rules by text.','query dimension severity limit'],
     get:['r','Resolve a rule ID or alias and read the rule.','ruleId']
   },
-  scan:{'':['a','Scan local ArkTS sources and store the findings in the project.','path includeWarnings mode requirement']},
+  scan:{'':['a','Scan local ArkTS sources and store the findings in the project.','path includeWarnings mode requirement expectedCall']},
   shadow:{'':['w','Run an independent progress review and optionally record a local notification.','uiTree note notify']},
   code:{
     run:['x','Start DevEco Code on the dispatched local brief. May send project content to the configured model and modify files. Obtain explicit permission first.','dir model agent timeoutMinutes'],

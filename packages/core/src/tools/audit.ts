@@ -1,7 +1,10 @@
 import { withFileLock } from '../lockfile.js';
 import { charge, atLimit, budgetStop, budgetStatePatch } from '../budget.js';
+import { analyzeImpact, saveBaseline } from '../impact.js';
+import { brief, writeInsights } from '../insights.js';
+import { scanWorkspace } from '../scan.js';
 import { lightAudit } from '../packet.js';
-import { requiredInt } from './args.js';
+import { requiredInt, requiredLiteral } from './args.js';
 import { verifiedLogs, sourceStamp } from '../verification.js';
 /**
  * `dwguard_audit` — the independent delivery audit and its two exits.
@@ -86,8 +89,8 @@ function parseStructuredEvidence(item: Record<string, unknown>, label: string): 
   const line = requiredInt(item, 'line', label, 1_000_000);
   if (line < 1) throw new Error(`${label}: \`line\` 必须是正整数。`);
   const quote = requiredString(item, 'quote', label, 500);
-  const expected = requiredString(item, 'expected', label, 500);
-  const actual = requiredString(item, 'actual', label, 500);
+  const expected = requiredLiteral(item, 'expected', label, 500);
+  const actual = requiredLiteral(item, 'actual', label, 500);
   const source = requiredEnum(item, 'source', EVIDENCE_SOURCES, label);
   const sha256 = optionalString(item, 'sha256', label, 64);
   if (sha256 !== undefined && !/^[a-f0-9]{64}$/i.test(sha256)) {
@@ -559,6 +562,13 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
         if (reviewPacket && JSON.parse(reviewPacket)?.buildLogs?.stamp !== verified.stamp) {
           return fail('审计包对应的源码已变化，请重新生成独立审计包。');
         }
+        const liveScan = await scanWorkspace(paths.workspace);
+        const data=await analyzeImpact(paths);
+        if (data.impact.stamp!==verified.stamp) return fail('分析期间工程发生变化，请重新扫描。');
+        const blockers = [
+          ...liveScan.hits.filter(h=>h.severity==='must').map(h=>h.ruleId+' '+h.file+':'+h.line+' '+h.message),
+          ...(liveScan.incomplete ?? [])
+        ];
         const id = await nextIndex(paths.artifactsDir, 'audit');
         const devices = collectDeviceEvidence(checks).map((device) => {
           const pooled = policy.pool.find((entry) => entry.sn === device.sn);
@@ -642,7 +652,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
         if (await sourceStamp(paths) !== verified.stamp || (await readState(paths,now)).specVersion !== pack.specVersion)
           return fail('审计期间工程或任务包发生变化，请重新取证。');
         const manual = gateDelivery(pack, checks, findings, policy, profile, designCards, options.strictEvidence);
-        const errors = [...manual.errors, ...verified.errors];
+        const errors = [...manual.errors, ...verified.errors, ...blockers];
         if (budget.tokens > options.maxAuditTokens) errors.push('审计 token 预算已超出上限。');
         const baseGate = {...manual, pass: manual.pass && errors.length === 0, errors, warnings:[...manual.warnings,...verified.warnings]};
         const failedCompares = compares.filter((compare) => !compare.pass);
@@ -677,11 +687,17 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
                 ...(antiPatternRefs.length === 0 ? {} : { antiPatterns: antiPatternRefs }),
                 ...(principleRefs.length === 0 ? {} : { principles: principleRefs })
               };
-        const report: AuditReport = {
+        const {comparison,html,info}=await writeInsights(paths,{kind:'audit',id,scope:pack.specVersion,
+          specVersion:pack.specVersion,title:pack.title,time:now,passed:gate.pass,report:liveScan,
+          sourceIndex:data.index,impact:data.impact,checks,findings,errors:gate.errors.filter(e=>!blockers.includes(e)),warnings:gate.warnings});
+        const recap='\n\n## 问题变化与重验建议\n\n'+brief(info)+'\n';
+        const report = {
+          comparison,
+          impact:data.impact,
           id,
           stage: 'delivery',
           budget,
-          deterministic: verified.errors,
+          deterministic: [...verified.errors, ...blockers],
           sourceStamp: verified.stamp,
           createdAt: now,
           specVersion: pack.specVersion,
@@ -694,12 +710,13 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
           devices,
           aesthetic,
           ...(design === undefined ? {} : { design })
-        };
+        } satisfies AuditReport;
+        await saveBaseline(paths,data);
 
         await ensureShared(paths);
         await writeTextAtomic(
           `${paths.artifactsDir}/audit-${id}.md`,
-          renderAuditMarkdown(report, pack, paths, policy, profile, designCards)
+          renderAuditMarkdown(report, pack, paths, policy, profile, designCards)+recap
         );
         await writeTextAtomic(`${paths.artifactsDir}/audit-${id}.json`, `${JSON.stringify(report, null, 2)}\n`);
         // Calibration ledger: every gate verdict is a data point.
@@ -725,7 +742,8 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
         const files = [
           displayPath(paths, `${paths.artifactsDir}/audit-${id}.md`),
           displayPath(paths, `${paths.artifactsDir}/audit-${id}.json`),
-          displayPath(paths, `${paths.artifactsDir}/audit-${id}/manifest.json`)
+          displayPath(paths, `${paths.artifactsDir}/audit-${id}/manifest.json`),
+          displayPath(paths,html)
         ];
         const deviceLine =
           policy.mode === 'matrix'
@@ -733,7 +751,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
             : `设备：单机验证（主机内存 ${policy.hostMemoryGb}GB，< ${policy.matrixMinMemoryGb}GB 不启用矩阵）`;
 
         if (gate.pass) {
-          const acceptance = renderAcceptanceMarkdown(report, pack, paths, policy, profile, designCards);
+          const acceptance = renderAcceptanceMarkdown(report, pack, paths, policy, profile, designCards)+recap;
           await writeTextAtomic(`${paths.artifactsDir}/acceptance-report.md`, acceptance);
           await clearDesignReworkQueue(paths);
           await clearAuditProgress(paths, pack.specVersion);
@@ -780,7 +798,7 @@ export function createAuditTool(options: Options, ctx: HostServices): ToolDefini
             suggestions
           });
         }
-        const rework = renderReworkMarkdown(report, pack, paths, designCards, suggestions);
+        const rework = renderReworkMarkdown(report, pack, paths, designCards, suggestions)+recap;
         await writeTextAtomic(reworkPath, rework);
         await appendOutboxDsh(
           paths,

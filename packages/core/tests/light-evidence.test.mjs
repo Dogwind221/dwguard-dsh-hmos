@@ -116,3 +116,78 @@ test('full checks also map to the four evidence states without changing result',
   assert.equal(deriveEvidenceLevel({ ...base, result: 'unverified' }), 'unverified');
   assert.equal(deriveEvidenceLevel({ ...base, result: 'fail' }), 'failed');
 });
+
+test('a static claim cannot use a comment, a string fragment, or another expression as proof', async () => {
+  for (const [line, quote] of [
+    ["const label = 'Goodbye'; // updateLabel('Welcome')", "updateLabel('Welcome')"],
+    ["const label = 'NotWelcome';", "'NotWelcome'"],
+    ["const label = 'Goodbye'; const hint = 'Welcome';", "label = 'Goodbye'"],
+    ["const s = \"updateLabel('Welcome')\";", "updateLabel('Welcome')"]
+  ]) {
+    const {result} = await audit(await workspace('// sample\n'+line+'\n'), check({quote}));
+    assert.equal(result.ok, false, line);
+  }
+});
+
+test('a frozen onClick call is checked even if the reviewer changes both expected and actual', async () => {
+  const cwd = await workspace();
+  const requirement = '按钮点击回调应将字符串 Welcome 传给 updateLabel。';
+  for (const [arg, pass] of [['Goodbye',false],['Welcome',true]]) {
+    await writeFile(join(cwd,'Index.ets'),"const hint = 'Welcome';\nButton('OK').onClick(() => this.updateLabel('"+arg+"'))\n");
+    const scanned = await scanTool.execute({...scan,requirement},exec(cwd));
+    const id=Number(/#(\d+)/.exec(scanned.summary)[1]);
+    const result=await auditTool.execute({lightScan:id,checks:[check({
+      expected:arg,actual:arg,quote:"updateLabel('"+arg+"')"
+    })]},exec(cwd));
+    assert.equal(result.ok,pass,result.detail);
+    if (!pass) assert.match(result.detail,/Welcome.*Goodbye/);
+    if (pass) {
+      const page = await readFile(join(cwd,'.shared/artifacts/light-verdict-2.html'),'utf8');
+      assert.match(page,/Goodbye/);
+      assert.match(page,/Welcome/);
+      const data=JSON.parse(await readFile(join(cwd,'.shared/artifacts/light-verdict-2.json'),'utf8'));
+      assert.equal(data.comparison.resolved.length,1);
+      assert.equal(data.comparison.beforeId,1);
+    }
+  }
+});
+
+test('explicit expectedCall fails closed for a different event or indirect argument, even with manual evidence', async () => {
+  for (const [click, pass] of [
+    [".onFocus(() => this.updateLabel('Welcome'))",false],
+    [".onClick(() => this.updateLabel(variable)) // this.updateLabel('Welcome')",false],
+    [".onClick(() => this.updateLabel('Welcome'))",true]
+  ]) {
+    const cwd=await workspace("const hint = 'Welcome';\nButton('OK')"+click+"\n");
+    const req={...scan,requirement:'更新问候语',expectedCall:{event:'onClick',callee:'updateLabel',value:'Welcome'}};
+    const s=await scanTool.execute(req,exec(cwd));
+    assert.equal(s.ok,true,s.summary);
+    const a=await auditTool.execute({lightScan:1,checks:[check({quote:'Button',source:'review'})]},exec(cwd));
+    assert.equal(a.ok,pass,click);
+  }
+});
+
+test('reports isolate different requirements and escape untrusted page content',async()=>{
+  const cwd=await workspace();
+  await audit(cwd,check({actual:'Goodbye'}));
+  const next={...scan,requirement:'<img src=x onerror=alert(1)> 检查类型'};
+  await scanTool.execute(next,exec(cwd));
+  const a=await auditTool.execute({lightScan:2,checks:[check()]},exec(cwd));
+  assert.equal(a.ok,true,a.detail);
+  const file=join(cwd,'.shared/artifacts/light-verdict-2');
+  const summary=JSON.parse(await readFile(file+'.json','utf8'));
+  assert.equal(summary.comparison.beforeId,undefined);
+  const html=await readFile(file+'.html','utf8');
+  assert.doesNotMatch(html,/<img src=x|<script/i);
+  assert.match(html,/&lt;img/);
+});
+
+test('literal expectations preserve leading and trailing spaces',async()=>{
+  const cwd=await workspace();
+  const s=await scanTool.execute({...scan,expectedCall:{callee:'updateLabel',value:' Welcome '}},exec(cwd));
+  assert.equal(s.ok,true,s.summary);
+  const a=await auditTool.execute({lightScan:1,checks:[check()]},exec(cwd));
+  assert.equal(a.ok,false,'must not trim the frozen literal');
+  const {result}=await audit(cwd,check({expected:' Welcome '}));
+  assert.equal(result.ok,false,'must not trim evidence values');
+});

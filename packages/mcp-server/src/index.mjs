@@ -65,7 +65,7 @@ export function createServer({ identity, argv = [], extension = {} }) {
     const fields = command.parameters;
     const scanning = create === createScanTool;
     const inputSchema = parameters(reviewer ? {} : light && scanning ? {
-      path:{...fields.path,required:true}, requirement:{...fields.requirement,required:true}, commandId:fields.commandId
+      path:{...fields.path,required:true}, requirement:{...fields.requirement,required:true}, expectedCall:fields.expectedCall, commandId:fields.commandId
     } : light ? {
       lightScan:{...fields.lightScan,required:true},checks:fields.checks, findings:fields.findings,commandId:fields.commandId
     } : fields);

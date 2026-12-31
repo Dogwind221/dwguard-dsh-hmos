@@ -60,3 +60,15 @@ details p{margin-top:9px}summary code{white-space:nowrap}details small{display:b
 @media(max-width:790px){.grid{grid-template-columns:1fr}.wrap{width:94%}.hero,.box{padding:17px}main.wrap{padding-top:18px}}
 @media(max-width:510px){.top{gap:7px;padding:13px 0 7px}.top strong{font-size:16px}.top strong span,.quiet span{display:none}nav{gap:0;justify-content:space-between}nav button{font-size:13px}.box,.hero{padding:15px}.stack,.grid{gap:11px}.step{font-size:11px}.gauge{grid-template-columns:48px minmax(0,1fr) 46px 9px;font-size:13px;gap:5px}.track{gap:1px}.gauge b{font-size:12px}summary{flex-wrap:wrap;gap:6px}summary span{flex-basis:100%;order:2}.filters{gap:5px}.filters select{max-width:42%} .quiet{padding:7px}}
 @media(prefers-reduced-motion:no-preference){button{transition:background .14s ease,color .14s ease}.track i{animation:appear .27s ease-out}@keyframes appear{from{opacity:.35}to{opacity:1}}}
+
+.delta{overflow-wrap:anywhere}
+.delta-stats,.delta-pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:12px 0}
+.delta-stats>div,.delta-pair>div{padding:9px 12px;background:var(--bg)}
+.delta-stats b{display:block;font:600 21px/1.4 var(--mono)}
+.delta-issue{border-left:3px solid var(--bad);background:var(--peach);padding:10px 12px;margin:9px 0}
+.delta-issue.clear{background:var(--mint);border-color:var(--good)}
+.delta-pair{grid-template-columns:1fr 1fr;font:13px/1.7 var(--mono);margin-top:4px}
+.delta-pair>div+div{background:var(--ice);border-left:3px solid var(--blue)}
+.delta-action{padding:8px 0;border-top:1px solid var(--line)}
+.delta summary{font-weight:600;cursor:pointer;color:var(--blue);padding:8px 0}
+@media(max-width:520px){.delta-stats{grid-template-columns:repeat(2,1fr)}.delta-pair{grid-template-columns:1fr}}

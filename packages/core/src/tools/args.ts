@@ -52,6 +52,19 @@ export function requiredString(
   return value;
 }
 
+/** Validate a non-blank assertion literally. Spaces can be part of a UI label. */
+export function requiredLiteral(
+  record: Record<string, unknown>,
+  key: string,
+  tool: string,
+  maxLength: number
+): string {
+  requiredString(record, key, tool, maxLength);
+  const value = record[key] as string;
+  if (value.length > maxLength) throw new ArgError(tool + ' 参数 ' + key + ' 超长。');
+  return value;
+}
+
 /** Read a boolean with a default. */
 export function optionalBoolean(record: Record<string, unknown>, key: string, fallback: boolean): boolean {
   const value = record[key];

@@ -158,3 +158,23 @@ test('changing source between audit and confirmation invalidates the accepted ev
   assert.equal(response.structuredContent.ok,false);
   assert.match(response.structuredContent.summary,/重新审计/);
 });
+
+test('light results reach the workbench without a task pack; the frozen event survives stdio',async t=>{
+  const root=await temp(t), m=await open(t,root,'--light');
+  const board=await open(t,root);
+  for (const [i,arg] of ['Goodbye','Welcome'].entries()) {
+    const quote="updateLabel('"+arg+"')";
+    await writeFile(join(root,scan.path),"Button('OK').onClick(() => this."+quote+")");
+    await m.ok('scan',{...scan,expectedCall:{callee:'updateLabel',value:'Welcome',event:'onClick'}});
+    const a=await m.call('audit',{lightScan:i+1,checks:[{criterionId:'L-01',result:'pass',
+      evidence:{...lightEvidence,quote,expected:arg,actual:arg}}]});
+    assert.equal(a.structuredContent.ok,i===1);
+  }
+  const view=await board.board();
+  assert.equal(view.phase,'intake');
+  assert.equal(view.insights.comparison.counts.resolved,1);
+  assert.match(view.insights.comparison.evidence[0].before,/Goodbye/);
+  assert.match(view.insights.comparison.evidence[0].detail,/Welcome/);
+  const plan=JSON.parse((await board.ok('scan',{mode:'impact'})).detail);
+  assert.ok(plan.actions.some(a=>a.id==='scenario'));
+});

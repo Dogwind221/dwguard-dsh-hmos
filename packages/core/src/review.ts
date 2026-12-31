@@ -199,6 +199,8 @@ export interface DesignAuditSummary {
 
 /** A persisted delivery audit. */
 export interface AuditReport {
+  readonly comparison?: import('./insights.js').Comparison;
+  readonly impact?: import('./impact.js').Impact;
   readonly budget?: {
     rounds: number;
     tokens: number;

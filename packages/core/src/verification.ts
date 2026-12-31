@@ -11,10 +11,16 @@ import { readState } from './state.js';
 const skip = new Set(['.git', '.idea', '.hvigor', '.shared', '.preview', 'build', 'oh_modules', 'node_modules', 'dist']);
 const inputs = /(?:\.(?:ets|ts)|^(?:build-profile|oh-package(?:-lock)?|module|app|code-linter)\.json5)$/i;
 
+export function trackedInput(path: string): boolean {
+  const parts=path.split('/');
+  return !parts.some(name=>skip.has(name)) &&
+    (inputs.test(parts.at(-1)!) || /(?:^|\/)resources\//i.test(path));
+}
+
 // Hash code, build inputs and every resource file. Resource files (string.json,
 // colors, floats, media, module profiles, page registration) change the UI and
 // must invalidate old build/lint/audit evidence. Never copy signing config.
-export async function sourceStamp(paths: SharedPaths) {
+export async function sourceStamp(paths: SharedPaths, visit?: (file:string, data:Buffer)=>void) {
   const hash = createHash('sha256');
   const walk = async (dir: string): Promise<void> => {
     const entries = await readdir(dir, { withFileTypes: true });
@@ -24,8 +30,9 @@ export async function sourceStamp(paths: SharedPaths) {
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile()) {
         const relativePath = relative(paths.workspace, path).replaceAll('\\', '/');
-        if (!inputs.test(entry.name) && !/(?:^|\/)resources\//i.test(relativePath)) continue;
+        if (!trackedInput(relativePath)) continue;
         const bytes = await readFile(path);
+        visit?.(relativePath, bytes);
         hash.update(JSON.stringify([relativePath, bytes.length])).update(bytes);
       }
     }

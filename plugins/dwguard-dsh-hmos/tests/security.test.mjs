@@ -332,6 +332,13 @@ test('P0-6: board route is loopback/token gated and only accepts registered work
   assert.equal(ok.body.workspaces[0].path, undefined, 'absolute workspace path must not be returned');
   assert.equal(typeof ok.body.workspaces[0].id, 'string');
   assert.equal(ok.body.active, ok.body.workspaces[0].id);
+  const {createScanTool}=await import('dwguard-hmos-core');
+  await writeFile(join(cwd,'Index.ets'),'const item: any = 3;');
+  await createScanTool(resolveOptions({}),{workspace:()=>cwd}).execute({}, {signal:new AbortController().signal});
+  const scanned=await call('/dwguard/board?workspace='+ok.body.active);
+  assert.equal(scanned.body.board,null);
+  assert.equal(scanned.body.insights.comparison.counts.open,1);
+  assert.match(scanned.body.insights.comparison.open[0].title,/ARKTS-ANY-001/);
   assert.equal((await call(`/dwguard/board?workspace=${ok.body.workspaces[0].id}`)).status, 200);
   assert.equal((await call('/dwguard/board?workspace=not-registered')).status, 403);
   assert.equal((await call(`/dwguard/board?cwd=${encodeURIComponent(other)}`)).status, 403);

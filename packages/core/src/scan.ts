@@ -12,6 +12,7 @@
 import { readdir, readFile, stat, lstat } from 'node:fs/promises';
 import { basename, join, relative, resolve, isAbsolute } from 'node:path';
 
+import { ruleSource } from './sourceFacts.js';
 import type { Dimension } from './model.js';
 
 /** Severity of one scan hit. */
@@ -37,6 +38,7 @@ export interface ScanReport {
   readonly root: string;
   readonly files: number;
   readonly hits: readonly ScanHit[];
+  readonly incomplete?: readonly string[];
   readonly counts: { readonly must: number; readonly warn: number };
 }
 
@@ -47,6 +49,7 @@ const SKIP_DIRS = new Set([
   'dist',
   '.git',
   '.shared',
+  '.preview',
   '.hvigor',
   'hvigor',
   '.idea'
@@ -141,18 +144,17 @@ function isComment(line: string): boolean {
   return trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*');
 }
 
-async function collectFiles(root: string, sinceMs?: number): Promise<string[]> {
+async function collectFiles(root: string, incomplete: string[], sinceMs?: number): Promise<string[]> {
   const files: string[] = [];
   const walk = async (dir: string): Promise<void> => {
-    if (files.length >= MAX_FILES) return;
     let entries;
     try {
       entries = await readdir(dir, { withFileTypes: true });
     } catch {
+      incomplete.push('无法列出目录 '+(relative(root,dir)||'.'));
       return;
     }
     for (const entry of entries) {
-      if (files.length >= MAX_FILES) return;
       if (entry.isDirectory()) {
         if (SKIP_DIRS.has(entry.name)) continue;
         await walk(join(dir, entry.name));
@@ -164,11 +166,19 @@ async function collectFiles(root: string, sinceMs?: number): Promise<string[]> {
       const path = join(dir, entry.name);
       try {
         const info = await stat(path);
-        if (info.size > MAX_BYTES) continue;
+        if (info.size > MAX_BYTES) {
+          incomplete.push('超过 512 KiB，未扫描 '+relative(root,path));
+          continue;
+        }
         // Incremental mode: only files touched since the last shadow round.
         if (sinceMs !== undefined && info.mtimeMs < sinceMs) continue;
       } catch {
+        incomplete.push('无法读取属性 '+relative(root,path));
         continue;
+      }
+      if (files.length >= MAX_FILES) {
+        incomplete.push('超过 '+MAX_FILES+' 个文件，扫描范围不完整。');
+        return;
       }
       files.push(path);
     }
@@ -176,6 +186,7 @@ async function collectFiles(root: string, sinceMs?: number): Promise<string[]> {
   const entry = await lstat(root).catch(() => null);
   if (entry?.isFile() && /\.(ets|ts)$/.test(root) && entry.size <= MAX_BYTES) return [root];
   if (entry?.isDirectory()) await walk(root);
+  else incomplete.push('无法扫描 '+basename(root));
   return files;
 }
 
@@ -220,7 +231,8 @@ export async function scanWorkspace(
   now = new Date().toISOString(),
   options: { sinceMs?: number } = {}
 ): Promise<ScanReport> {
-  const files = await collectFiles(root, options.sinceMs);
+  const incomplete: string[] = [];
+  const files = await collectFiles(root, incomplete, options.sinceMs);
   const hits: ScanHit[] = [];
   let scanned = 0;
 
@@ -230,9 +242,12 @@ export async function scanWorkspace(
     try {
       text = await readFile(file, 'utf8');
     } catch {
+      incomplete.push('无法读取 '+rel);
       continue;
     }
     scanned += 1;
+    const original = text.replace(/\r\n/g, '\n').split('\n');
+    text = ruleSource(text);
     const lines = text.replace(/\r\n/g, '\n').split('\n');
 
     // STATE-NESTED-01: nested property assignment is not observed by the state
@@ -257,7 +272,7 @@ export async function scanWorkspace(
         nested.lastIndex = 0;
         arrayItem.lastIndex = 0;
         if (nested.test(line) || arrayItem.test(line)) {
-          hits.push(hit('STATE-NESTED-01', rel, index + 1, line));
+          hits.push(hit('STATE-NESTED-01', rel, index + 1, original[index] ?? ''));
         }
       }
     }
@@ -266,15 +281,15 @@ export async function scanWorkspace(
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index] ?? '';
       if (isComment(line)) continue;
-      if (ANY_RULE.test(line)) hits.push(hit('ARKTS-ANY-001', rel, index + 1, line));
-      if (OHOS_MODULE.test(line)) hits.push(hit('ARKTS-IMPORT-KIT', rel, index + 1, line));
-      if (FAKE_PACKAGE.test(line)) hits.push(hit('OHPM-FAKE-001', rel, index + 1, line));
+      if (ANY_RULE.test(line)) hits.push(hit('ARKTS-ANY-001', rel, index + 1, original[index] ?? ''));
+      if (OHOS_MODULE.test(line)) hits.push(hit('ARKTS-IMPORT-KIT', rel, index + 1, original[index] ?? ''));
+      if (FAKE_PACKAGE.test(line)) hits.push(hit('OHPM-FAKE-001', rel, index + 1, original[index] ?? ''));
     }
 
     // File-level rules.
     if (V1_DECORATORS.test(text) && V2_DECORATORS.test(text)) {
       const line = lines.findIndex((candidate) => V2_DECORATORS.test(candidate));
-      hits.push(hit('ARKTS-V1V2-MIX', rel, line >= 0 ? line + 1 : 1, lines[line >= 0 ? line : 0] ?? ''));
+      hits.push(hit('ARKTS-V1V2-MIX', rel, line >= 0 ? line + 1 : 1, original[line >= 0 ? line : 0] ?? ''));
     }
     if (!/LazyForEach\s*\(/.test(text)) {
       const ranges = listContainerRanges(lines);
@@ -285,16 +300,16 @@ export async function scanWorkspace(
           ranges.some((range) => index >= range.start && index <= range.end)
       );
       if (forEachLine >= 0) {
-        hits.push(hit('PERF-LIST-FOREACH', rel, forEachLine + 1, lines[forEachLine] ?? ''));
+        hits.push(hit('PERF-LIST-FOREACH', rel, forEachLine + 1, original[forEachLine] ?? ''));
       }
     }
     if (TIMER_SET.test(text) && !TIMER_CLEAR.test(text)) {
       const line = lines.findIndex((candidate) => TIMER_SET.test(candidate));
-      hits.push(hit('LIFECYCLE-TIMER', rel, line >= 0 ? line + 1 : 1, lines[line >= 0 ? line : 0] ?? ''));
+      hits.push(hit('LIFECYCLE-TIMER', rel, line >= 0 ? line + 1 : 1, original[line >= 0 ? line : 0] ?? ''));
     }
     if (BUTTON_OR_CLICK.test(text) && !A11Y_TEXT.test(text)) {
       const line = lines.findIndex((candidate) => BUTTON_OR_CLICK.test(candidate));
-      hits.push(hit('A11Y-TEXT-001', rel, line >= 0 ? line + 1 : 1, lines[line >= 0 ? line : 0] ?? ''));
+      hits.push(hit('A11Y-TEXT-001', rel, line >= 0 ? line + 1 : 1, original[line >= 0 ? line : 0] ?? ''));
     }
   }
 
@@ -305,6 +320,7 @@ export async function scanWorkspace(
     root,
     files: scanned,
     hits: visible,
+    ...(incomplete.length ? {incomplete:[...new Set(incomplete)]} : {}),
     counts: {
       must: visible.filter((entry) => entry.severity === 'must').length,
       warn: visible.filter((entry) => entry.severity === 'warn').length

@@ -6,6 +6,7 @@
  * @module dwguard-hmos-core/board
  */
 
+import { readInsights, type Summary } from './insights.js';
 import type { Options } from './config.js';
 import { readHistory } from './history.js';
 import type { HistoryEvent } from './history.js';
@@ -39,6 +40,7 @@ export interface DimensionBoard {
 
 /** The board payload the client renders. */
 export interface BoardJson {
+  readonly insights?: Summary;
   readonly workspace: string;
   readonly name: string;
   readonly phase: string;
@@ -154,6 +156,7 @@ export async function readBoard(workspace: string, options: Options, now: string
   return {
     workspace,
     name: workspaceName(workspace),
+    insights: await readInsights(paths,pack.specVersion),
     phase: snapshot.phase,
     phaseLabel: phaseLabel(snapshot.phase),
     title: pack.title,

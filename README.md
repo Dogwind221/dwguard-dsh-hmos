@@ -15,7 +15,7 @@ npm ci
 node examples/arkts-label/run.mjs
 ```
 
-**v1.2.1** 强化轻量审计的可核对证据、资源指纹、预算来源和交付漏报指标。[变更记录](CHANGELOG.md)
+**v1.3.0** 新增回调实参核对、变更影响分析和修复前后对照，包含此前对证据有效期、预算和漏报统计的改进。[变更记录](CHANGELOG.md)
 
 ## 选一种用法
 
@@ -42,6 +42,42 @@ node /path/to/dwguard/plugins/dwguard-gpt-hmos/dist/server.mjs --workspace /path
 
 普通 DSH 或 GPT 会话也能给 `dwguard_scan` 传 `mode: "light"`。每次只检查指定的一个 .ets 或 .ts 文件，最多 200 行变更、512 KiB。无 Git 基线时按新增文件处理。失败即停止，修复后重新扫描。结果不影响完整任务的状态，也不能据此确认整个应用。
 
+### 改了哪里，接下来验什么
+
+用完整模式的 `dwguard_scan` 传 `{"mode":"impact"}`。它只读取项目并写本地报告，不启动构建或设备。示例中修改了 `string.confirm_order`，DwGuard 会沿 `$r('app.string.confirm_order')` 和相对导入查到 `Checkout.ets`，列出中英文、大字体、无障碍和操作回放等建议，并解释每项原因。
+
+- 优先比较 Git HEAD 与工作树，包含未跟踪的工程输入。没有可用的 Git 差异时比较本地快照。无 Git 的首次扫描用于建基线，按现有文件列出初始建议。重复检查同一版本时保留上次变更范围。
+- 直接引用和相对导入可追到页面。动态资源、别名、跨模块引用、间接路由需人工核对。只显示资源键、配置和媒体的路径等摘要。建议和勾选都不产生验收证据。
+- 完整审计会重新扫描源码，即使审计者全部填了 `pass`，命中 `must` 或扫描不完整也会阻止通过。默认最多扫描 600 个源码文件，每个不超过 512 KiB。通过前需要处理超限和不可读文件。
+
+小改动可以在扫描时固定字符串实参，防止审计者把错误实现同时填进 `expected` 和 `actual`。例如把以下参数交给 `dwguard_scan`，使用 `--light` 服务时去掉 `mode`。
+
+```json
+{
+  "mode": "light",
+  "path": "entry/src/main/ets/pages/Checkout.ets",
+  "requirement": "确认订单后，点击回调应将状态改为「已确认」",
+  "expectedCall": { "event": "onClick", "callee": "setStatus", "value": "已确认" }
+}
+```
+
+`expectedCall` 核对唯一直接调用和单个普通字符串字面量。指定事件时支持 `.onClick(() => this.setStatus('已确认'))` 和等价的单语句块。多处同名事件、变量、转义或间接调用需要拆分或走完整流程。没有显式断言时，仅对「点击回调应将字符串 Welcome 传给 updateLabel」这类固定句式自动提取。其他自然语言语义仍需独立判断。
+
+### 查看修复前后
+
+在仓库根目录完成 `npm ci` 和 `npm run build` 后运行 `node examples/change-review/run.mjs`。示例使用本地 MCP 服务和临时工程，故意让审计者对错误回调提交通过，再修正并重验。终端会打印三份 HTML 文件的绝对路径。示例使用预设输入，无需在线模型和设备。
+
+DSH 侧栏和 GPT 工作台会显示最近一次的摘要。可在工程的 `.shared/artifacts/` 中离线打开完整报告。
+
+| 文件 | 内容 |
+| --- | --- |
+| `impact-latest.html` | 变更输入、资源键、关联页面及建议重验项 |
+| `review-scan-<编号>.html` | 默认整工程静态扫描的规则位置和问题变化 |
+| `light-verdict-<编号>.html` | 单文件断言、证据和前后对照 |
+| `audit-<编号>.html` | 完整审计的阻断原因、证据变化与复查建议 |
+
+只对比相同类型和范围的检查。单文件按文件、要求和调用断言区分，完整审计按任务包版本区分。原位置仍能匹配时展示当前源码。**未再检出** 表示本次规则没有复现问题，**待核实** 表示仍缺少证据。离线报告可能含有工程片段，请在分享前检查内容。
+
 ### 完整验收先看机器结果
 
 省略 `--light` 即使用完整模式。冻结任务包并预审、派发后，在工程根目录执行以下步骤。
@@ -52,7 +88,7 @@ node /path/to/dwguard/plugins/dwguard-gpt-hmos/dist/server.mjs --workspace /path
 
 ### 审计者只读独立材料
 
-用相同的 stdio 命令把 `--light` 换成 `--review-only`，单独开一个干净会话。它只提供 `dwguard_review_packet`，不提供工作台、交付消息、任务写入或执行工具。需要 Git HEAD 和尚未提交的源码变更。审计包包括当前任务、相对 HEAD 的 .ets/.ts 修改及未跟踪源码、静态检查和当前构建日志。也可让协调者运行 `dwguard_scan` 的 `mode: "review"`，把生成的 JSON 单独交给审计者。
+用相同的 stdio 命令把 `--light` 换成 `--review-only`，单独开一个干净会话。它只提供 `dwguard_review_packet`，不提供工作台、交付消息、任务写入或执行工具。需要 Git HEAD 和尚未提交的工程输入变更。审计包包括当前任务、相对 HEAD 的 .ets/.ts 修改及未跟踪源码、资源和配置变更摘要、静态检查、重验建议和当前构建日志。也可让协调者运行 `dwguard_scan` 的 `mode: "review"`，把生成的 JSON 单独交给审计者。
 
 宿主支持时请选择不同于实现者的模型。不要共享实现会话、执行者自述或额外文件工具。此限制只作用于 DwGuard 服务，其他工具的权限和模型选择由宿主管理。日志与 diff 可能含有工程数据，向外部模型提交前先审查内容。
 
@@ -66,9 +102,9 @@ node /path/to/dwguard/plugins/dwguard-gpt-hmos/dist/server.mjs --workspace /path
 
 ## Downloads and package layout
 
-[DwGuard HMOS v1.2.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.2.1) · [Codex Windows 0.3.1](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.2.1/dwguard-gpt-hmos-0.3.1.zip) · [Release checksums](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.2.1/SHA256SUMS.txt)
+[DwGuard HMOS v1.3.0](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/tag/v1.3.0) · [Codex Windows 0.4.0](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.3.0/dwguard-gpt-hmos-0.4.0.zip) · [Release checksums](https://github.com/Dogwind221/dwguard-dsh-hmos/releases/download/v1.3.0/SHA256SUMS.txt)
 
-This release pairs DSH 1.2.1 and GPT 0.3.1 with Core and MCP 0.2.1, DevEco and CLI 0.1.0. The adapters share the same knowledge base and workflow engine.
+This release pairs DSH 1.3.0 and GPT 0.4.0 with Core and MCP 0.3.0, DevEco and CLI 0.1.0. The adapters share the same knowledge base and workflow engine.
 
 | Package | Purpose |
 | --- | --- |

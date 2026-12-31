@@ -361,3 +361,31 @@ test('dispatch writes a v2 envelope and status tracks the unacked dispatch', asy
   assert.match(after.detail, /未回执派发：0 条/);
   assert.match(after.detail, /#a-1/);
 });
+
+test('full audit recomputes must hits and the next verdict explains what changed', async () => {
+  const cwd=await workspace();
+  await writeSpec(cwd);
+  await prereviewTool.execute({note:'通读 spec 与首页源码，覆盖四视角与验收可行性',findings:[]},exec(cwd));
+  await dispatchTool.execute({},exec(cwd));
+  const run=()=>auditTool.execute({checks:criteria.map(c=>({
+    criterionId:c.id,result:'pass',evidence:'Layout and log evidence for '+c.id
+  }))},exec(cwd));
+  const path=join(cwd,'Index.ets');
+  await writeFile(path,'const value: any = 1;\n');
+  const bad=await run();
+  assert.equal(bad.ok,false,'all-pass reviewer hid a must hit');
+  assert.match(bad.detail,/ARKTS-ANY-001/);
+  await writeFile(path,'const value: number = 1;\n');
+  const good=await run();
+  assert.equal(good.ok,true,good.detail);
+  const board=await readBoard(cwd,options,new Date().toISOString());
+  assert.equal(board.insights.comparison.beforeId,1);
+  assert.ok(board.insights.comparison.resolved.some(i=>i.title.includes('ARKTS-ANY-001')));
+  assert.equal(board.insights.comparison.open.length,0);
+  const html=await readFile(join(cwd,'.shared/artifacts/audit-2.html'),'utf8');
+  assert.match(html,/ARKTS-ANY-001/);
+  assert.match(html,/Index\.ets/);
+  assert.match(html,/const value: any = 1/);
+  assert.match(html,/const value: number = 1/);
+  assert.ok(board.insights.comparison.evidence.some(e=>e.before.includes(': any') && e.detail.includes(': number')));
+});

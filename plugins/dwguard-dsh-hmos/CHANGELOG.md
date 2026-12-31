@@ -6,7 +6,12 @@ All notable changes to this plugin are recorded here. The format follows
 
 > English summaries are included for 1.0.6 and later; earlier entries are Chinese-only.
 
-## 1.2.1 — 2026-12-25
+## 1.3.0 — 2026-12-31
+
+- 完整审计重新扫描源码并阻止覆盖不完整的交付。轻量模式支持提前指定回调实参。变更分析会沿资源键和相对导入定位页面，并在侧栏及离线 HTML 中列出问题变化和重验建议。
+- Full audits recheck source coverage. Light reviews support a fixed call argument. The sidebar and offline reports show what changed and which pages to retest.
+
+### 合并自 1.2.1 准备版本（2026-12-25）
 
 - 轻量审计要求结构化证据并由工具核对源码位置和期望/实际值；拒绝空泛证据，区分 Verified / Reviewed / Unverified / Failed。源码指纹覆盖资源文件，预算区分实际/估算/未知，校准报告增加交付级漏报占比。
 - Light audit requires structured evidence and rechecks source location and expected/actual values; vague evidence is rejected and results use Verified / Reviewed / Unverified / Failed. Source stamps cover resources; budget provenance is explicit; calibration reports delivery-level miss ratio.

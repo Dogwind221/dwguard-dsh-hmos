@@ -11,6 +11,9 @@ import { writeTextAtomic, readTextOrNull } from './util/fs.js';
 import { fail, ok } from './result.js';
 import type { Check, Finding, TaskPack } from './model.js';
 import { verifiedLogs, sourceStamp } from './verification.js';
+import { brief, writeInsights } from './insights.js';
+import { analyzeImpact, singleFileImpact } from './impact.js';
+import { checkCall, inferredCall, type ExpectedCall } from './sourceFacts.js';
 import { inspectLightEvidence } from './lightEvidence.js';
 
 const run = promisify(execFile);
@@ -44,7 +47,7 @@ async function changes(paths: SharedPaths, single?: string) {
   };
   const hasRepo = await git('rev-parse','--is-inside-work-tree').then(v=>v.trim()==='true',()=>false);
   if (!hasRepo) {
-    if (single) return additions(single);
+    if (single) return {diff: await additions(single)};
     throw Error('完整审计包需要 Git 工作树和 HEAD，无法生成可靠 diff。');
   }
   const scope = gitFile ? [':(literal)' + gitFile] : [
@@ -52,7 +55,7 @@ async function changes(paths: SharedPaths, single?: string) {
   ];
   const head = await git('rev-parse','--verify','HEAD').then(s=>s.trim(),()=>null);
   if (!head) {
-    if (single) return additions(single);
+    if (single) return {diff: await additions(single)};
     throw Error('完整审计包需要已提交的 Git 基线。');
   }
   let diff = await git('diff','--relative','--no-ext-diff','--no-textconv','--no-renames',head,'--',...scope);
@@ -61,33 +64,44 @@ async function changes(paths: SharedPaths, single?: string) {
     diff += await additions(file);
     if (Buffer.byteLength(diff) > limit) throw Error('diff 过大，请拆分任务。');
   }
+  const impact = single ? undefined : (await analyzeImpact(paths,head)).impact;
+  if (impact) {
+    for (const c of impact.changes) {
+      if (!/\.(ets|ts)$/i.test(c.file))
+        diff += '\n[input '+c.status+'] '+c.file+(c.keys.length?' · '+c.keys.join(', '):'')+'\n';
+      if (Buffer.byteLength(diff)>limit) throw Error('diff 过大，请拆分任务。');
+    }
+  }
   if (!diff) throw Error('未检测到相对 HEAD 的文件变更，请检查路径或 Git 忽略规则。');
-  return diff;
+  return {diff, impact};
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 export async function makePacket(paths: SharedPaths, task: TaskPack, scan: ScanReport) {
   const {logs, errors, stamp} = await verifiedLogs(paths, task.specVersion);
-  const diff = await changes(paths);
-  if (await sourceStamp(paths) !== stamp) throw Error('生成审计包期间源码变化，请重新取证。');
-  const packet = { task, diff, buildLogs: {logs, errors, staticChecks: scan.hits, stamp} };
+  const {diff,impact} = await changes(paths);
+  if (impact?.stamp !== stamp || await sourceStamp(paths) !== stamp) throw Error('生成审计包期间源码变化，请重新取证。');
+  const packet = { task, diff, buildLogs: {logs, errors:[...errors,...(scan.incomplete??[])], staticChecks: scan.hits, stamp, impact} };
   const file = join(paths.artifactsDir, 'review-v' + task.specVersion + '.json');
   await writeTextAtomic(file, json(packet));
   return {file:displayPath(paths, file), packet};
 }
 
-export async function lightScan(paths: SharedPaths, file: string, requirement: string) {
+export async function lightScan(paths: SharedPaths, file: string, requirement: string, expectedCall?: ExpectedCall) {
   const before = await source(paths, file);
   const scan = await scanWorkspace(resolveScanRoot(paths.workspace, file));
   if (scan.files !== 1 || !before.toString('utf8').trim()) throw Error('没有可检查的源文件。');
-  const diff = await changes(paths, file);
+  const {diff} = await changes(paths, file);
   if (diff.split('\n').filter(line=>/^[+-](?![+-]{2})/.test(line)).length > 200)
     return fail('单文件变更超过 200 行，请使用完整流程。');
   if (!before.equals(await source(paths, file))) return fail('扫描期间源码已变，请重试。');
   const id = await nextIndex(paths.artifactsDir, 'light');
-  const task = {requirement, criterionId:'L-01', file, sha256:digest(before)};
-  const packet = {task, diff, buildLogs:{staticChecks:scan.hits}};
+  const inferred = inferredCall(requirement);
+  if (inferred && expectedCall && (expectedCall.callee !== inferred.callee || expectedCall.value !== inferred.value ||
+      (inferred.event && inferred.event !== expectedCall.event))) return fail('调用断言与任务要求冲突。');
+  const task = {requirement, criterionId:'L-01', file, sha256:digest(before), expectedCall:expectedCall ?? inferred};
+  const packet = {task, diff, buildLogs:{staticChecks:scan.hits,impact:singleFileImpact(file,before.toString('utf8'),task.sha256)}};
   const path = join(paths.artifactsDir,'light-' + id + '.json');
   await writeTextAtomic(path, json(packet));
   return ok('轻量扫描 #' + id + ' · must ' + scan.counts.must + ' / warn ' + scan.counts.warn, {
@@ -110,27 +124,37 @@ export async function lightAudit(paths: SharedPaths, id: number, checks: readonl
   // Derive blockers again rather than trusting a client-provided pass or a mutable hit list.
   const scan = await scanWorkspace(resolveScanRoot(paths.workspace, task.file));
   if (scan.files !== 1 || !bytes.equals(await source(paths,task.file))) return fail('扫描失效，请重新检查。');
-  const inspection = inspectLightEvidence(check, bytes.toString('utf8'), task.file, task.sha256);
+  const text = bytes.toString('utf8');
+  const inspection = inspectLightEvidence(check, text, task.file, task.sha256);
+  const call = task.expectedCall ? checkCall(text, task.expectedCall) : undefined;
+  const level = call && call.status !== 'verified' ? call.status : inspection.level;
   const errors = scan.hits.filter(h=>h.severity==='must').map(h=>h.ruleId + ' ' + h.file + ':' + h.line);
   if (check.result !== 'pass') errors.push(check.result + ' ' + check.evidence);
   if (check.result === 'pass' && inspection.level !== 'verified' && inspection.level !== 'reviewed') {
     errors.push(...inspection.reasons);
   }
+  if (call && call.status !== 'verified') errors.push(call.message);
   for (const f of findings) if (f.severity !== 'minor' && f.status === 'open') errors.push(f.title);
   const pass = errors.length === 0;
-  const verifiedCheck = { ...check, evidenceLevel: inspection.level };
+  const verifiedCheck = { ...check, evidenceLevel: level };
+  const impact=singleFileImpact(task.file,text,task.sha256);
+  const {comparison,html,info}=await writeInsights(paths,{kind:'light',id,scope:[task.file,task.requirement,task.expectedCall],
+    title:task.requirement,passed:pass,time:new Date().toISOString(),report:scan,impact,call,
+    checks:[verifiedCheck],findings,errors:check.result==='pass' &&
+      (inspection.level==='failed'||inspection.level==='unverified') ? inspection.reasons : []});
   await writeTextAtomic(result, json({
-    task,
+    task,comparison,impact,
     check: verifiedCheck,
     findings,
     errors,
     pass,
-    evidenceLevel: inspection.level,
-    verification: { level: inspection.level, reasons: inspection.reasons, facts: inspection.facts, sourceSha256: task.sha256 }
+    evidenceLevel: level,
+    verification: { level, call, reasons: call ? [...inspection.reasons, call.message] : inspection.reasons,
+      facts: inspection.facts, sourceSha256: task.sha256 }
   }));
-  const label = inspection.level === 'verified' ? 'Verified' : inspection.level === 'reviewed' ? 'Reviewed' : inspection.level === 'failed' ? 'Failed' : 'Unverified';
+  const label = !pass && level !== 'unverified' ? 'Failed' : level === 'verified' ? 'Verified' : level === 'reviewed' ? 'Reviewed' : level === 'failed' ? 'Failed' : 'Unverified';
   return (pass ? ok : fail)(pass ? `轻量审计通过 [${label}]，仅覆盖指定文件。` : `轻量审计未通过 [${label}]，交由人工处理。`, {
-    files:[displayPath(paths,result)], detail:errors.join('\n') || check.evidence,
+    files:[displayPath(paths,result),displayPath(paths,html)], detail:[errors.join('\n') || check.evidence,brief(info)].join('\n'),
     next:pass ? '向用户展示结果。' : '修复后另行扫描，或升级到完整流程。'
   });
 }

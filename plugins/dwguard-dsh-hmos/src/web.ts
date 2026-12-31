@@ -21,6 +21,8 @@ import { resolve } from 'node:path';
 
 import type { Options } from './config.js';
 import type { PluginContext } from './context.js';
+import { readInsights } from 'dwguard-hmos-core/insights.js';
+import { resolvePaths } from 'dwguard-hmos-core/paths.js';
 import { readBoard } from 'dwguard-hmos-core/board.js';
 import { nowIso } from 'dwguard-hmos-core/util/md.js';
 import { listWorkspaces, workspaceName } from './workspaces.js';
@@ -53,6 +55,7 @@ interface BoardResponse {
   readonly sharedDir: string;
   readonly workspaces: ReadonlyArray<{ readonly id: string; readonly name: string; readonly lastSeen: string }>;
   readonly active: string | null;
+  readonly insights?: Awaited<ReturnType<typeof readInsights>>;
   readonly board: Awaited<ReturnType<typeof readBoard>> | null;
 }
 
@@ -166,7 +169,8 @@ function mount(ctx: PluginContext, options: Options): void {
           }
           const active = activeRecord === null ? null : workspaceId(activeRecord.path);
           const board = activeRecord === null ? null : await readBoard(activeRecord.path, options, now);
-          const body: BoardResponse = { generatedAt: now, sharedDir: options.sharedDir, workspaces: views, active, board };
+          const insights = activeRecord && !board ? await readInsights(resolvePaths(activeRecord.path, options.sharedDir)) : undefined;
+          const body: BoardResponse = { generatedAt: now, sharedDir: options.sharedDir, workspaces: views, active, board, insights };
           sendJson(response, 200, body);
         } catch (error) {
           ctx.logger?.warn?.(`[dwguard-hmos] 看板接口失败：${error instanceof Error ? error.message : String(error)}`);

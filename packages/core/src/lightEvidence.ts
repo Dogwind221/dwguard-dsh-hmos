@@ -6,6 +6,7 @@
  * the expected-vs-actual pair. `static_analysis` can be `verified`; a reviewer
  * judgement remains `reviewed`; missing or mismatched evidence stays visible.
  */
+import { grounded } from './sourceFacts.js';
 import type { Check, EvidenceLevel, StructuredEvidence } from './model.js';
 
 export interface LightEvidenceInspection {
@@ -73,7 +74,7 @@ export function inspectLightEvidence(
     return fail('结构化证据的 expected 和 actual 都不能为空。');
   }
   facts.push(`file=${pathKey(evidence.file)}`, `line=${evidence.line}`, `quote=${evidence.quote}`);
-  if (collapsed(evidence.expected) !== collapsed(evidence.actual)) {
+  if (evidence.expected !== evidence.actual) {
     return {
       level: 'failed',
       reasons: [...reasons, `expected「${evidence.expected}」与 actual「${evidence.actual}」不一致。`],
@@ -84,8 +85,8 @@ export function inspectLightEvidence(
   if (evidence.source === 'static_analysis') {
     // A static claim must at least point at source that contains the stated
     // actual value. This still does not prove runtime behaviour on a device.
-    if (!collapsed(line).includes(collapsed(evidence.actual))) {
-      return fail(`第 ${evidence.line} 行不包含 actual「${evidence.actual}」，不能把 static_analysis 标为 Verified。`);
+    if (!grounded(sourceText, evidence.line, evidence.quote, evidence.actual)) {
+      return fail(`第 ${evidence.line} 行的代码引用不包含独立的 actual「${evidence.actual}」，不能把 static_analysis 标为 Verified。`);
     }
     return { level: 'verified', reasons: ['文件、行号、quote、expected/actual 均与当前源码核对一致。'], facts };
   }
